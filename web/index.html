@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#162033">
+    <title>Robot Konsol</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="stylesheet" href="styles.css?v=5">
+</head>
+<body>
+    <div class="app-shell">
+        <div id="unsupportedBanner" class="banner-warning hidden">
+            <span>iPhone Safari Bluetooth desteklemez. App Store'dan ücretsiz <strong>Bluefy – Web BLE Browser</strong> indirip bu sayfayı Bluefy içinde açın.</span>
+            <button id="btnCopyUrl" class="btn-small" type="button">Linki Kopyala</button>
+        </div>
+
+        <header class="top-header">
+            <div class="header-group">
+                <div class="pill">
+                    <span id="statusDot" class="status-dot"></span>
+                    <span id="tvConnectionStatus" class="status-text">Robot Bağlı Değil</span>
+                </div>
+
+                <button id="btnRenameModule" class="pill btn-pill dimmed" type="button" title="Bluetooth adını değiştir">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                    </svg>
+                    <span>Modül Adı</span>
+                </button>
+
+                <button id="btnGamepad" class="pill btn-pill gamepad-pill dimmed" type="button" title="PlayStation Kolu Ayarları">
+                    <span id="gamepadDot" class="gamepad-dot"></span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+                    </svg>
+                    <span id="tvGamepadStatus">PS Kol</span>
+                </button>
+            </div>
+
+            <div class="mode-toggle" role="group" aria-label="Kontrol Modu">
+                <button id="btnModePad" class="mode-btn active" type="button">Tuşlar</button>
+                <button id="btnModeJoystick" class="mode-btn" type="button">Joystick</button>
+            </div>
+
+            <div class="header-group">
+                <div id="tvActiveAction" class="pill action-badge">DUR</div>
+
+                <button id="btnBluetooth" class="btn-bluetooth" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M17.71 7.71 12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29zM13 5.83l1.88 1.88L13 9.59V5.83zm1.88 10.46L13 18.17v-3.76l1.88 1.88z"/>
+                    </svg>
+                    <span id="btnBluetoothText">Bluetooth Bağlan</span>
+                </button>
+            </div>
+        </header>
+
+        <main class="control-stage">
+            <canvas id="padCanvas" class="control-canvas"></canvas>
+            <canvas id="joystickCanvas" class="control-canvas hidden"></canvas>
+        </main>
+    </div>
+
+    <!-- Dikey ekran uyarısı (isteğe bağlı kapatılabilir) -->
+    <div id="portraitTip" class="portrait-tip hidden">
+        <div class="modal-card">
+            <h2 class="modal-title">Telefonu Yan Çevirin</h2>
+            <p class="modal-desc">
+                Sol ve sağ el ile rahat kontrol için telefonunuzu yatay konuma çevirin.
+                iPhone ekran kilidiniz açıksa kapatıp yan tutabilirsiniz.
+            </p>
+            <div class="modal-actions">
+                <button id="btnDismissPortrait" class="btn-modal-primary" type="button">Buradan Devam Et</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ortak modal pencere (Ad değiştirme / Bağlantı kesme / Bilgi) -->
+    <div id="modalBackdrop" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <h2 id="modalTitle" class="modal-title"></h2>
+            <p id="modalDesc" class="modal-desc"></p>
+            <input id="modalInput" class="modal-input hidden" type="text" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Örn: ROBO_TAKIM1">
+            <p id="modalPreview" class="preview-text hidden"></p>
+            <div id="modalCustomBody" class="hidden"></div>
+            <div id="modalActions" class="modal-actions"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script type="module" src="js/app.js?v=5"></script></script>
+</body>
+</html>
