@@ -38,10 +38,6 @@ html, body {
     width: 100%;
     height: 100vh;
     height: 100dvh;
-    padding-top: env(safe-area-inset-top);
-    padding-right: env(safe-area-inset-right);
-    padding-bottom: env(safe-area-inset-bottom);
-    padding-left: env(safe-area-inset-left);
     background: var(--bg-root);
 }
 
@@ -49,9 +45,11 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    min-height: 54px;
-    padding: 6px 14px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    min-height: 52px;
+    padding: calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));
     background: var(--bg-header);
     border-bottom: 1px solid var(--border-header);
     flex-shrink: 0;
@@ -60,8 +58,23 @@ html, body {
 .header-group {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
+}
+
+.header-left {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.header-right,
+.mode-toggle {
+    flex-shrink: 0;
+}
+
+.status-pill {
+    min-width: 0;
+    flex-shrink: 1;
 }
 
 .pill {
@@ -96,6 +109,7 @@ html, body {
 .btn-pill {
     cursor: pointer;
     font-family: inherit;
+    flex-shrink: 0;
     transition: opacity 0.15s ease, transform 0.08s ease;
 }
 
@@ -127,6 +141,16 @@ html, body {
 .gamepad-pill.connected {
     opacity: 1;
     border-color: rgba(16, 185, 129, 0.45);
+}
+
+.speed-pill {
+    gap: 6px;
+}
+
+.speed-pill.tuned {
+    background: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: var(--text-primary);
 }
 
 .mode-toggle {
@@ -202,9 +226,12 @@ html, body {
 
 .control-canvas {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    top: 0;
+    right: env(safe-area-inset-right);
+    bottom: env(safe-area-inset-bottom);
+    left: env(safe-area-inset-left);
+    width: auto;
+    height: auto;
     display: block;
     touch-action: none;
 }
@@ -352,6 +379,90 @@ html, body {
     flex-shrink: 0;
 }
 
+.speed-slider-card {
+    margin-top: 10px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    background: rgba(11, 17, 32, 0.55);
+    border: 1px solid var(--border-header);
+}
+
+.speed-slider-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.speed-value-badge {
+    color: #60A5FA;
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.speed-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 36px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.speed-range::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--pill-bg);
+    border: 1px solid var(--border-header);
+}
+
+.speed-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -8px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    border: 2px solid var(--text-primary);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.speed-range::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--pill-bg);
+    border: 1px solid var(--border-header);
+}
+
+.speed-range::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    border: 2px solid var(--text-primary);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.speed-helper {
+    margin: 4px 0 0;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.speed-note {
+    margin: 12px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+}
+
 .modal-title {
     margin: 0 0 8px;
     font-size: 17px;
@@ -451,38 +562,75 @@ html, body {
     display: none;
 }
 
-@media (max-width: 780px) {
+@media (max-width: 860px) {
+    .action-badge {
+        display: none;
+    }
+
     .pill {
         padding: 0 9px;
         font-size: 12px;
     }
 
     .status-text {
-        max-width: 110px;
+        max-width: 105px;
     }
 
     .mode-btn {
         padding: 0 10px;
         font-size: 12px;
     }
+
+    .btn-bluetooth {
+        padding: 0 11px;
+        font-size: 12px;
+    }
 }
 
-@media (max-width: 680px) {
-    .action-badge {
+@media (max-width: 740px) {
+    #btnRenameModule span,
+    #btnGamepad:not(.connected) #tvGamepadStatus {
         display: none;
     }
+}
 
-    #btnRenameModule span {
+@media (max-width: 620px) {
+    #tvGamepadStatus {
         display: none;
     }
 
     .status-text {
-        max-width: 95px;
+        max-width: 82px;
+    }
+
+    .pill {
+        height: 32px;
+        padding: 0 8px;
+        gap: 5px;
+    }
+
+    .mode-toggle {
+        height: 32px;
+    }
+
+    .mode-btn {
+        padding: 0 9px;
+    }
+
+    .btn-bluetooth {
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 11px;
     }
 
     .top-header {
-        padding: 6px 8px;
-        gap: 6px;
+        min-height: 46px;
+        padding: calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));
+        gap: 5px;
+    }
+
+    .header-group {
+        gap: 5px;
     }
 
     .keymap-grid {

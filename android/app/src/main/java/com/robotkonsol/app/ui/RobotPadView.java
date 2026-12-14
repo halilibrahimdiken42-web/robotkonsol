@@ -276,7 +276,7 @@ public class RobotPadView extends View {
         super.onDraw(canvas);
         float lipDepth = dp(8);
         float pressOffset = dp(5);
-        float cornerRadius = dp(26);
+        float cornerRadius = Math.min(dp(26), Math.min(getWidth(), getHeight()) * 0.08f);
 
         for (ButtonSpec spec : buttons) {
             boolean pressed = tracker.isPressed(spec.button);
@@ -322,8 +322,8 @@ public class RobotPadView extends View {
 
         // Ok ikonu ve Türkçe etiket
         float minSide = Math.min(tempRect.width(), tempRect.height());
-        float arrowSize = Math.max(dp(34), minSide * 0.34f);
-        float labelSize = Math.max(dp(18), Math.min(dp(30), minSide * 0.16f));
+        float arrowSize = Math.max(dp(24), Math.min(dp(56), minSide * 0.32f));
+        float labelSize = Math.max(dp(14), Math.min(dp(28), minSide * 0.16f));
 
         textPaint.setTextSize(labelSize);
         float cx = tempRect.centerX();

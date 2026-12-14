@@ -18,6 +18,7 @@ Bu proje, Dabble uygulamasındaki küçük ve kafa karıştırıcı tuşlar yeri
 Üst çubuktaki **Tuşlar / Joystick** seçicisi ile anında geçiş yapılabilir:
 - **Tuşlar Modu:** Sol elde dev **İLERİ** / **GERİ**, sağ elde dev **SOL** / **SAĞ** butonları (sabit hızlarda tam kontrol ve kavisli dönüşler).
 - **Joystick Modu (PlayStation Çift Analog):** Sol çubuk ile **İleri / Geri oransal gaz** (az itince yavaş, tam itince hızlı), sağ çubuk ile **Sol / Sağ oransal direksiyon** (yumuşak kavislerden nokta dönüşüne).
+- **Maç Öncesi Hız & Manevra Ayarları:** Üst çubuktaki **Hız** butonuna basarak **İleri**, **Geri** ve **Sağ / Sol Dönüş (Manevra)** hızlarını `%15`–`%100` arasında ayrı ayrı ayarlayabilir veya **Hassas / Dengeli / Tam Güç** hazır profillerinden birini seçebilirsiniz. Tüm sürüş modlarında anında çalışır (Arduino'ya tekrar kod yüklemek gerekmez).
 - **Bluetooth Modül Adını Değiştirme (Yarışma Kuralı):** Robota bağlıyken üstteki **Modül Adı** butonuna dokunup takım adınızı yazarak `BT05` / `HM-10` modülünün adını uygulama içinden değiştirebilirsiniz.
 
 ## Fiziksel PlayStation Kolu (PS5 DualSense / PS4 DualShock)

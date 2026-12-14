@@ -5,6 +5,7 @@ Bu klasör (`web/`), hiçbir kurulum veya derleme gerektirmeden hem **iPhone (Bl
 ## Özellikler
 - **4 Dev Tuş Modu:** Sol elde İleri/Geri, sağ elde Sol/Sağ çoklu dokunmatik butonlar
 - **PlayStation Çift Analog Joystick Modu:** Oransal hız kontrollü sol gaz ve sağ direksiyon çubuğu
+- **Hız & Manevra Ayarları:** Üst çubuktaki **Hız** butonundan maç öncesinde **İleri**, **Geri** ve **Sağ / Sol Dönüş** hızlarını (`%15`–`%100` veya **Hassas / Dengeli / Tam Güç** profilleri) bağımsız olarak ayarlama
 - **Fiziksel PlayStation Kolu (PS5 DualSense / PS4 DualShock):** Bluetooth (**PS + Paylaş/Create** tuşlarına 3 sn basılı tutarak) veya USB-C ile bağlanan kolları otomatik algılar; **R2/L2** tetik gazı, sağ/sol analog direksiyon, **`○`** acil fren, **`×`** turbo, **`□`** hassas manevra, **`L1/R1`** hız limiti (`%55/%80/%100`), **`△`** sürüş modu (`Yarış`/`Çift Çubuk`) ve **`Options`** rehber penceresi sunar.
 - **Modül Adı Değiştirme (Yarışma Kuralı):** Bağlıyken üstteki **Modül Adı** butonundan takım adını kalıcı olarak güncelleme
 - **Çift Protokol:** Hem güncel `arduino/robot_kontrol/robot_kontrol.ino` hem de eski Dabble koduyla uyumludur *(oransal analog hız ve uygulama içi isim değiştirme için `robot_kontrol.ino` yüklü olmalıdır)*.

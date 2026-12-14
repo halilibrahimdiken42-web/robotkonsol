@@ -2,10 +2,13 @@
 <resources>
     <string name="app_name">Robot Konsol</string>
     <string name="status_disconnected">Robot Bağlı Değil</string>
+    <string name="status_disconnected_short">Bağlı Değil</string>
     <string name="status_connecting">Bağlanıyor: %1$s</string>
     <string name="status_connected">Bağlı: %1$s</string>
     <string name="btn_connect">Bluetooth Bağlan</string>
+    <string name="btn_connect_short">Bağlan</string>
     <string name="btn_disconnect">Bağlantıyı Kes</string>
+    <string name="btn_disconnect_short">Kes</string>
     <string name="mode_pad">Tuşlar</string>
     <string name="mode_joystick">Joystick</string>
     <string name="action_stop">DUR</string>
@@ -15,6 +18,7 @@
     <string name="dialog_scanning">HM-10 / BT05 cihazları taranıyor...</string>
     <string name="dialog_bt_settings">Bluetooth Ayarları</string>
     <string name="dialog_close">Kapat</string>
+    <string name="dialog_ok">Tamam</string>
     <string name="dialog_disconnect_title">Bağlantı Kesilsin mi?</string>
     <string name="dialog_disconnect_message">%1$s robotuyla Bluetooth bağlantısı kesilecek ve robot durdurulacak.</string>
     <string name="yes">Evet</string>
@@ -31,6 +35,7 @@
     <string name="location_hint_legacy">Android 11 ve altında BLE tarama için telefonun Konum (GPS) servisinin açık olması gerekir.</string>
     <string name="rename_button_desc">Bluetooth adını değiştir</string>
     <string name="rename_button_label">Modül Adı</string>
+    <string name="rename_button_short">Ad</string>
     <string name="rename_need_connection_title">Önce Robota Bağlanın</string>
     <string name="rename_need_connection_message">Bluetooth modülünün adını değiştirmek için önce robota bağlanmalısınız.</string>
     <string name="rename_dialog_title">Bluetooth Modül Adını Değiştir</string>
@@ -55,4 +60,18 @@
     <string name="gamepad_speed_80">%80 Normal</string>
     <string name="gamepad_speed_100">%100 Tam Güç</string>
     <string name="gamepad_legend_text" formatted="false">R2 / L2: Oransal İleri / Geri gaz\nSağ / Sol Çubuk: Yumuşak oransal dönüş\n○ Yuvarlak: Acil Fren (anında durdur)\n× Çarpı: Basılı tut = Geçici %100 Turbo\n□ Kare: Basılı tut = %50 Hassas manevra\nL1 / R1: Hız limitini düşür / artır\n△ Üçgen: Yarış / Çift Çubuk modu değiştir\nD-Pad: Sabit tam güç yön tuşları</string>
+    <string name="speed_button_desc">Hız ve Manevra Ayarları</string>
+    <string name="speed_button_label">Hız</string>
+    <string name="speed_dialog_title">Hız &amp; Manevra Ayarları</string>
+    <string name="speed_dialog_hint">Maç öncesinde rakip robota veya sahaya göre ileri, geri ve sağ/sol dönüş (manevra) hızlarını ayrı ayrı ayarlayın.</string>
+    <string name="speed_section_presets">Hazır Profiller</string>
+    <string name="speed_preset_precision">Hassas</string>
+    <string name="speed_preset_balanced">Dengeli</string>
+    <string name="speed_preset_full">Tam Güç</string>
+    <string name="speed_forward_label">İleri Hızı</string>
+    <string name="speed_reverse_label">Geri Hızı</string>
+    <string name="speed_turn_label">Sağ / Sol Dönüş (Manevra)</string>
+    <string name="speed_turn_hint">Hem nokta dönüşlerini hem kavisli manevra sertliğini yumuşatır.</string>
+    <string name="speed_dialog_footer_note">Ayarlar Tuşlar, Joystick ve PS Kolu modlarında anında geçerlidir; Arduino kodunu yeniden yüklemeniz gerekmez.</string>
+    <string name="speed_reset_full">Tam Güç</string>
 </resources>

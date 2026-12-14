@@ -32,11 +32,11 @@ export function createDualJoystickController(canvas, onAnalogChange) {
 
     function layout(w, h) {
         const halfW = w / 2;
-        const labelMargin = Math.max(26, h * 0.085);
-        const maxByHeight = (h - 2 * labelMargin) * 0.47;
+        const labelBand = Math.max(36, h * 0.135);
+        const maxByHeight = (h - 2 * labelBand) * 0.5;
         const maxByWidth = (halfW - 28) * 0.43;
 
-        wellRadius = Math.max(54, Math.min(maxByHeight, maxByWidth));
+        wellRadius = Math.max(42, Math.min(maxByHeight, maxByWidth));
         knobRadius = wellRadius * 0.39;
         maxTravel = wellRadius - knobRadius - 6;
 
@@ -328,8 +328,11 @@ export function createDualJoystickController(canvas, onAnalogChange) {
             ctx.globalAlpha = 1;
         }
 
-        drawHorizontalGuideLabel(ctx, rightCx - wellRadius + 18, rightCy - wellRadius - 10, true, 'SOL', rightDir < 0, labelSize);
-        drawHorizontalGuideLabel(ctx, rightCx + wellRadius - 18, rightCy - wellRadius - 10, false, 'SAĞ', rightDir > 0, labelSize);
+        const halfW = w / 2;
+        const leftLabelX = Math.max(halfW + 34, rightCx - wellRadius + 18);
+        const rightLabelX = Math.min(w - 34, rightCx + wellRadius - 18);
+        drawHorizontalGuideLabel(ctx, leftLabelX, rightCy - wellRadius - 10, true, 'SOL', rightDir < 0, labelSize);
+        drawHorizontalGuideLabel(ctx, rightLabelX, rightCy - wellRadius - 10, false, 'SAĞ', rightDir > 0, labelSize);
 
         drawThumbcap(ctx, rightCx + rightNorm * maxTravel, rightCy, rightEngaged, rightActiveColor);
 

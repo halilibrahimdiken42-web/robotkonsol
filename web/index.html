@@ -9,7 +9,7 @@
     <title>Robot Konsol</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/svg+xml" href="icon.svg">
-    <link rel="stylesheet" href="styles.css?v=5">
+    <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
     <div class="app-shell">
@@ -19,8 +19,8 @@
         </div>
 
         <header class="top-header">
-            <div class="header-group">
-                <div class="pill">
+            <div class="header-group header-left">
+                <div class="pill status-pill">
                     <span id="statusDot" class="status-dot"></span>
                     <span id="tvConnectionStatus" class="status-text">Robot Bağlı Değil</span>
                 </div>
@@ -39,6 +39,13 @@
                     </svg>
                     <span id="tvGamepadStatus">PS Kol</span>
                 </button>
+
+                <button id="btnSpeedSettings" class="pill btn-pill speed-pill" type="button" title="Hız ve Manevra Ayarları">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/>
+                    </svg>
+                    <span id="tvSpeedStatus">Hız</span>
+                </button>
             </div>
 
             <div class="mode-toggle" role="group" aria-label="Kontrol Modu">
@@ -46,7 +53,7 @@
                 <button id="btnModeJoystick" class="mode-btn" type="button">Joystick</button>
             </div>
 
-            <div class="header-group">
+            <div class="header-group header-right">
                 <div id="tvActiveAction" class="pill action-badge">DUR</div>
 
                 <button id="btnBluetooth" class="btn-bluetooth" type="button">
@@ -92,6 +99,6 @@
 
     <div id="toast" class="toast hidden"></div>
 
-    <script type="module" src="js/app.js?v=5"></script></script>
+    <script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

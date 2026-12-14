@@ -48,6 +48,20 @@ import {
     processEdgeButtons
 } from '../js/gamepad-controller.js';
 
+import {
+    DEFAULT_SPEED_SETTINGS,
+    MAX_SPEED_PERCENT,
+    MIN_SPEED_PERCENT,
+    SPEED_TUNING_PRESETS,
+    applySpeedToAnalog,
+    applySpeedToMask,
+    clampSpeedPercent,
+    formatSpeedPillLabel,
+    isFullPowerSettings,
+    matchingSpeedPreset,
+    normalizeSpeedSettings
+} from '../js/speed-settings.js';
+
 test('toMask and sanitizeMask encode valid combinations and cancel opposites', () => {
     assert.equal(toMask(false, false, false, false), 0x00);
     assert.equal(toMask(true, false, false, false), BIT_UP);
@@ -363,4 +377,29 @@ test('extractRawGamepadInput reads standard DualSense and ignores uncalibrated r
     const activeBipolar = extractRawGamepadInput({ ...nonStdResting, axes: [0, 0, 0, -1, 0.5, 0] }, bipolarState);
     assert.equal(activeBipolar.l2, 0);
     assert.equal(activeBipolar.r2, 0.75);
+});
+
+test('speed-settings scales forward, reverse, turn, and digital pad masks accurately', () => {
+    assert.equal(clampSpeedPercent(0), MIN_SPEED_PERCENT);
+    assert.equal(clampSpeedPercent(200), MAX_SPEED_PERCENT);
+    assert.equal(isFullPowerSettings(DEFAULT_SPEED_SETTINGS), true);
+    assert.equal(formatSpeedPillLabel(DEFAULT_SPEED_SETTINGS), 'Hız');
+
+    const precision = SPEED_TUNING_PRESETS[0];
+    assert.equal(matchingSpeedPreset({ forward: 65, reverse: 55, turn: 40 }).id, 'precision');
+    assert.equal(formatSpeedPillLabel({ forward: 80, reverse: 80, turn: 50 }), '80/50');
+    assert.equal(formatSpeedPillLabel(precision), '65/55/40');
+
+    const custom = normalizeSpeedSettings({ forward: 80, reverse: 50, turn: 40 });
+    assert.deepEqual(applySpeedToAnalog(60, -60, custom), { throttle: 48, steering: -24 });
+    assert.deepEqual(applySpeedToAnalog(-60, 60, custom), { throttle: -30, steering: 24 });
+    assert.deepEqual(applySpeedToAnalog(0, 0, custom), { throttle: 0, steering: 0 });
+    assert.deepEqual(
+        applySpeedToMask(BIT_UP | BIT_LEFT, { forward: 70, reverse: 50, turn: 40 }),
+        { throttle: 42, steering: -24 }
+    );
+    assert.deepEqual(
+        applySpeedToMask(BIT_UP | BIT_DOWN, custom),
+        { throttle: 0, steering: 0 }
+    );
 });

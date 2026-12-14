@@ -144,11 +144,11 @@ public class DualJoystickView extends View {
         }
 
         float halfW = w / 2f;
-        float labelMargin = Math.max(dp(28), h * 0.08f);
-        float maxByHeight = (h - 2f * labelMargin) * 0.48f;
+        float labelBand = Math.max(dp(38), h * 0.135f);
+        float maxByHeight = (h - 2f * labelBand) * 0.5f;
         float maxByWidth = (halfW - dp(32)) * 0.44f;
 
-        wellRadius = Math.max(dp(64), Math.min(maxByHeight, maxByWidth));
+        wellRadius = Math.max(dp(44), Math.min(maxByHeight, maxByWidth));
         knobRadius = wellRadius * 0.39f;
         maxTravel = wellRadius - knobRadius - dp(6);
 
@@ -272,7 +272,7 @@ public class DualJoystickView extends View {
         }
 
         // Üst/Alt yön etiketleri
-        float labelSize = Math.max(dp(14), Math.min(dp(20), wellRadius * 0.14f));
+        float labelSize = Math.max(dp(13), Math.min(dp(19), wellRadius * 0.14f));
         textPaint.setTextSize(labelSize);
 
         drawVerticalGuideLabel(canvas, leftCx, leftCy - wellRadius - dp(10), true, "İLERİ", dir > 0, COLOR_FORWARD);
@@ -318,11 +318,14 @@ public class DualJoystickView extends View {
         }
 
         // Sol/Sağ yön etiketleri
-        float labelSize = Math.max(dp(14), Math.min(dp(20), wellRadius * 0.14f));
+        float labelSize = Math.max(dp(13), Math.min(dp(19), wellRadius * 0.14f));
         textPaint.setTextSize(labelSize);
 
-        drawHorizontalGuideLabel(canvas, rightCx - wellRadius + dp(18), rightCy - wellRadius - dp(10), true, "SOL", dir < 0);
-        drawHorizontalGuideLabel(canvas, rightCx + wellRadius - dp(18), rightCy - wellRadius - dp(10), false, "SAĞ", dir > 0);
+        float halfW = getWidth() * 0.5f;
+        float leftLabelX = Math.max(halfW + dp(36), rightCx - wellRadius + dp(18));
+        float rightLabelX = Math.min(getWidth() - dp(36), rightCx + wellRadius - dp(18));
+        drawHorizontalGuideLabel(canvas, leftLabelX, rightCy - wellRadius - dp(10), true, "SOL", dir < 0);
+        drawHorizontalGuideLabel(canvas, rightLabelX, rightCy - wellRadius - dp(10), false, "SAĞ", dir > 0);
 
         // PlayStation analog başlığı
         float knobX = rightCx + norm * maxTravel;

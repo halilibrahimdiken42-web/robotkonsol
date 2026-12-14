@@ -25,9 +25,11 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -47,10 +49,12 @@ import com.robotkonsol.app.bluetooth.BluetoothRobotClient;
 import com.robotkonsol.app.bluetooth.RobotConnectionClient;
 import com.robotkonsol.app.bluetooth.RobotTransport;
 import com.robotkonsol.app.pad.AndroidGamepadController;
+import com.robotkonsol.app.pad.DriveSpeedSettings;
 import com.robotkonsol.app.pad.GamepadMapper;
 import com.robotkonsol.app.protocol.RobotCommand;
 import com.robotkonsol.app.ui.DevicePickerDialog;
 import com.robotkonsol.app.ui.DualJoystickView;
+import com.robotkonsol.app.ui.ResponsiveHeaderLayout;
 import com.robotkonsol.app.ui.RobotPadView;
 
 import java.util.ArrayList;
@@ -67,13 +71,22 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_JOYSTICK_MODE = "joystick_mode_enabled";
     private static final String KEY_GAMEPAD_PROFILE = "gamepad_profile";
     private static final String KEY_GAMEPAD_SPEED = "gamepad_speed_index";
+    private static final String KEY_SPEED_FORWARD = "speed_forward_percent";
+    private static final String KEY_SPEED_REVERSE = "speed_reverse_percent";
+    private static final String KEY_SPEED_TURN = "speed_turn_percent";
 
+    private View topHeader;
+    private View controlStage;
     private View statusDot;
     private TextView tvConnectionStatus;
     private View btnRenameModule;
+    private TextView tvRenameLabel;
     private View btnGamepad;
     private View gamepadDot;
     private TextView tvGamepadStatus;
+    private View btnSpeedSettings;
+    private TextView tvSpeedStatus;
+    private View modeToggleContainer;
     private TextView tvActiveAction;
     private TextView btnModePad;
     private TextView btnModeJoystick;
@@ -85,15 +98,26 @@ public class MainActivity extends AppCompatActivity {
     private BluetoothRobotClient robotClient;
     private AndroidGamepadController gamepadController;
     private GamepadMapper.MappedOutput lastGamepadOutput;
+    private DriveSpeedSettings driveSpeedSettings = DriveSpeedSettings.fullPower();
     private BroadcastReceiver bondReceiver;
     private String pendingBondAddress;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private AlertDialog renameWaitDialog;
     private AlertDialog gamepadSettingsDialog;
     private View gamepadDialogView;
+    private AlertDialog speedSettingsDialog;
+    private View speedDialogView;
+    private boolean updatingSpeedDialog = false;
 
     private boolean pendingOpenPickerAfterPerm = false;
     private boolean isJoystickMode = false;
+    private RobotConnectionClient.ConnectionState lastConnectionState = RobotConnectionClient.ConnectionState.DISCONNECTED;
+    private String lastDeviceName = "";
+    private int cutoutLeft = 0;
+    private int cutoutTop = 0;
+    private int cutoutRight = 0;
+    private int cutoutBottom = 0;
+    private ResponsiveHeaderLayout.Spec currentHeaderSpec;
 
     private final ActivityResultLauncher<String[]> permissionLauncher = registerForActivityResult(
             new ActivityResultContracts.RequestMultiplePermissions(), result -> {
@@ -122,21 +146,31 @@ public class MainActivity extends AppCompatActivity {
         configureFullscreen();
         setContentView(R.layout.activity_main);
 
-        View rootContainer = findViewById(R.id.rootContainer);
-        applyCutoutSafeInsets(rootContainer);
-
+        topHeader = findViewById(R.id.topHeader);
+        controlStage = findViewById(R.id.controlStage);
         statusDot = findViewById(R.id.statusDot);
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus);
         btnRenameModule = findViewById(R.id.btnRenameModule);
+        tvRenameLabel = findViewById(R.id.tvRenameLabel);
         btnGamepad = findViewById(R.id.btnGamepad);
         gamepadDot = findViewById(R.id.gamepadDot);
         tvGamepadStatus = findViewById(R.id.tvGamepadStatus);
+        btnSpeedSettings = findViewById(R.id.btnSpeedSettings);
+        tvSpeedStatus = findViewById(R.id.tvSpeedStatus);
+        modeToggleContainer = findViewById(R.id.modeToggleContainer);
         tvActiveAction = findViewById(R.id.tvActiveAction);
         btnModePad = findViewById(R.id.btnModePad);
         btnModeJoystick = findViewById(R.id.btnModeJoystick);
         btnBluetooth = findViewById(R.id.btnBluetooth);
         robotPadView = findViewById(R.id.robotPadView);
         dualJoystickView = findViewById(R.id.dualJoystickView);
+
+        applyCutoutSafeInsets();
+        topHeader.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if ((right - left) != (oldRight - oldLeft)) {
+                topHeader.post(this::applyResponsiveHeader);
+            }
+        });
 
         BluetoothManager bluetoothManager = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
         bluetoothAdapter = bluetoothManager != null ? bluetoothManager.getAdapter() : null;
@@ -149,6 +183,11 @@ public class MainActivity extends AppCompatActivity {
         });
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        driveSpeedSettings = new DriveSpeedSettings(
+                prefs.getInt(KEY_SPEED_FORWARD, DriveSpeedSettings.MAX_PERCENT),
+                prefs.getInt(KEY_SPEED_REVERSE, DriveSpeedSettings.MAX_PERCENT),
+                prefs.getInt(KEY_SPEED_TURN, DriveSpeedSettings.MAX_PERCENT)
+        );
         String savedProfileName = prefs.getString(KEY_GAMEPAD_PROFILE, GamepadMapper.Profile.RACING.name());
         GamepadMapper.Profile savedProfile = GamepadMapper.Profile.DUAL_STICK.name().equals(savedProfileName)
             ? GamepadMapper.Profile.DUAL_STICK
@@ -187,13 +226,20 @@ public class MainActivity extends AppCompatActivity {
                         if (!isJoystickMode) {
                             applyControlMode(true, false, true);
                         }
-                        robotClient.setAnalogCommand(output.throttle, output.steering);
+                        int outThrottle = output.throttle;
+                        int outSteering = output.steering;
+                        if (!output.braking && !output.turboActive) {
+                            DriveSpeedSettings.ScaledCommand scaled = driveSpeedSettings.applyToAnalog(outThrottle, outSteering);
+                            outThrottle = scaled.throttle;
+                            outSteering = scaled.steering;
+                        }
+                        robotClient.setAnalogCommand(outThrottle, outSteering);
                         String actionLabel = output.braking
                             ? "FREN"
-                            : RobotCommand.describeAnalogTurkish(output.throttle, output.steering);
+                            : RobotCommand.describeAnalogTurkish(outThrottle, outSteering);
                         updateActiveActionBadge(
                             actionLabel,
-                            output.braking || output.throttle != 0 || output.steering != 0
+                            output.braking || outThrottle != 0 || outSteering != 0
                         );
                         syncGamepadHud(output);
                     } else if (wasDriving) {
@@ -233,29 +279,47 @@ public class MainActivity extends AppCompatActivity {
         robotPadView.setOnCommandChangeListener(commandMask -> {
             if (isJoystickMode)
                 return;
-            robotClient.setCommandMask(commandMask);
-            updateActiveActionBadge(RobotCommand.describeActionTurkish(commandMask), commandMask != 0);
+            if (driveSpeedSettings.isFullPower()) {
+                robotClient.setCommandMask(commandMask);
+                updateActiveActionBadge(RobotCommand.describeActionTurkish(commandMask), commandMask != 0);
+            } else if (commandMask == 0) {
+                robotClient.setAnalogCommand(0, 0);
+                updateActiveActionBadge(getString(R.string.action_stop), false);
+            } else {
+                DriveSpeedSettings.ScaledCommand scaled = driveSpeedSettings.applyToMask(commandMask);
+                robotClient.setAnalogCommand(scaled.throttle, scaled.steering);
+                updateActiveActionBadge(
+                        RobotCommand.describeAnalogTurkish(scaled.throttle, scaled.steering),
+                        true);
+            }
         });
 
         dualJoystickView.setOnAnalogCommandListener((throttle, steering) -> {
             if (!isJoystickMode)
                 return;
-            robotClient.setAnalogCommand(throttle, steering);
+            DriveSpeedSettings.ScaledCommand scaled = driveSpeedSettings.applyToAnalog(throttle, steering);
+            robotClient.setAnalogCommand(scaled.throttle, scaled.steering);
             updateActiveActionBadge(
-                    RobotCommand.describeAnalogTurkish(throttle, steering),
-                    throttle != 0 || steering != 0);
+                    RobotCommand.describeAnalogTurkish(scaled.throttle, scaled.steering),
+                    scaled.throttle != 0 || scaled.steering != 0);
         });
 
         btnModePad.setOnClickListener(v -> applyControlMode(false, true, false));
         btnModeJoystick.setOnClickListener(v -> applyControlMode(true, true, false));
         btnRenameModule.setOnClickListener(v -> showRenameDialog());
         btnGamepad.setOnClickListener(v -> showGamepadSettingsDialog());
+        btnSpeedSettings.setOnClickListener(v -> {
+            resetAllControlInputs();
+            showSpeedSettingsDialog();
+        });
         btnBluetooth.setOnClickListener(v -> onBluetoothButtonClicked());
 
         boolean savedJoystickMode = prefs.getBoolean(KEY_JOYSTICK_MODE, false);
         applyControlMode(savedJoystickMode, false, false);
+        applyResponsiveHeader();
         updateConnectionUi(RobotConnectionClient.ConnectionState.DISCONNECTED, "");
         updateGamepadPill();
+        updateSpeedPill();
     }
 
     @Override
@@ -281,6 +345,7 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacksAndMessages(null);
         dismissRenameWaitDialog();
         dismissGamepadSettingsDialog();
+        dismissSpeedSettingsDialog();
         unregisterBondReceiver();
         if (robotClient != null) {
             robotClient.disconnect();
@@ -380,6 +445,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             tvGamepadStatus.setText(R.string.gamepad_idle_label);
         }
+        applyResponsiveHeader();
     }
 
     private void syncGamepadHud(GamepadMapper.MappedOutput output) {
@@ -493,6 +559,175 @@ public class MainActivity extends AppCompatActivity {
         gamepadDialogView = null;
     }
 
+    private void updateSpeedPill() {
+        if (btnSpeedSettings == null || tvSpeedStatus == null) {
+            return;
+        }
+        boolean tuned = !driveSpeedSettings.isFullPower();
+        tvSpeedStatus.setText(driveSpeedSettings.formatPillLabel());
+        btnSpeedSettings.setBackgroundResource(tuned ? R.drawable.bg_segment_active : R.drawable.bg_pill);
+        tvSpeedStatus.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
+    }
+
+    private void applyDriveSpeedSettings(DriveSpeedSettings next) {
+        driveSpeedSettings = next != null ? next : DriveSpeedSettings.fullPower();
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putInt(KEY_SPEED_FORWARD, driveSpeedSettings.forwardPercent)
+                .putInt(KEY_SPEED_REVERSE, driveSpeedSettings.reversePercent)
+                .putInt(KEY_SPEED_TURN, driveSpeedSettings.turnPercent)
+                .apply();
+        updateSpeedPill();
+        refreshSpeedDialogViews();
+    }
+
+    private void showSpeedSettingsDialog() {
+        dismissSpeedSettingsDialog();
+        speedDialogView = LayoutInflater.from(this).inflate(R.layout.dialog_speed_settings, null);
+
+        speedDialogView.findViewById(R.id.btnSpeedPresetPrecision).setOnClickListener(
+                v -> applyDriveSpeedSettings(DriveSpeedSettings.fromPreset(DriveSpeedSettings.Preset.PRECISION)));
+        speedDialogView.findViewById(R.id.btnSpeedPresetBalanced).setOnClickListener(
+                v -> applyDriveSpeedSettings(DriveSpeedSettings.fromPreset(DriveSpeedSettings.Preset.BALANCED)));
+        speedDialogView.findViewById(R.id.btnSpeedPresetFull).setOnClickListener(
+                v -> applyDriveSpeedSettings(DriveSpeedSettings.fromPreset(DriveSpeedSettings.Preset.FULL)));
+
+        SeekBar seekForward = speedDialogView.findViewById(R.id.seekForwardSpeed);
+        SeekBar seekReverse = speedDialogView.findViewById(R.id.seekReverseSpeed);
+        SeekBar seekTurn = speedDialogView.findViewById(R.id.seekTurnSpeed);
+
+        seekForward.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && !updatingSpeedDialog) {
+                    applyDriveSpeedSettings(driveSpeedSettings.withForward(DriveSpeedSettings.progressToPercent(progress)));
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+
+        seekReverse.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && !updatingSpeedDialog) {
+                    applyDriveSpeedSettings(driveSpeedSettings.withReverse(DriveSpeedSettings.progressToPercent(progress)));
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+
+        seekTurn.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && !updatingSpeedDialog) {
+                    applyDriveSpeedSettings(driveSpeedSettings.withTurn(DriveSpeedSettings.progressToPercent(progress)));
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+
+        refreshSpeedDialogViews();
+
+        speedSettingsDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.speed_dialog_title)
+                .setView(speedDialogView)
+                .setNeutralButton(R.string.speed_reset_full, (d, w) -> applyDriveSpeedSettings(DriveSpeedSettings.fullPower()))
+                .setPositiveButton(R.string.dialog_ok, (d, w) -> dismissSpeedSettingsDialog())
+                .setOnDismissListener(d -> {
+                    speedDialogView = null;
+                    speedSettingsDialog = null;
+                })
+                .show();
+    }
+
+    private void refreshSpeedDialogViews() {
+        if (speedDialogView == null) {
+            return;
+        }
+        updatingSpeedDialog = true;
+        try {
+            int activeColor = ContextCompat.getColor(this, R.color.text_primary);
+            int idleColor = ContextCompat.getColor(this, R.color.text_secondary);
+            DriveSpeedSettings.Preset activePreset = driveSpeedSettings.matchingPreset();
+
+            styleDialogChip(
+                    speedDialogView.findViewById(R.id.btnSpeedPresetPrecision),
+                    activePreset == DriveSpeedSettings.Preset.PRECISION,
+                    activeColor,
+                    idleColor
+            );
+            styleDialogChip(
+                    speedDialogView.findViewById(R.id.btnSpeedPresetBalanced),
+                    activePreset == DriveSpeedSettings.Preset.BALANCED,
+                    activeColor,
+                    idleColor
+            );
+            styleDialogChip(
+                    speedDialogView.findViewById(R.id.btnSpeedPresetFull),
+                    activePreset == DriveSpeedSettings.Preset.FULL,
+                    activeColor,
+                    idleColor
+            );
+
+            TextView tvForward = speedDialogView.findViewById(R.id.tvForwardSpeedValue);
+            TextView tvReverse = speedDialogView.findViewById(R.id.tvReverseSpeedValue);
+            TextView tvTurn = speedDialogView.findViewById(R.id.tvTurnSpeedValue);
+
+            tvForward.setText("%" + driveSpeedSettings.forwardPercent);
+            tvReverse.setText("%" + driveSpeedSettings.reversePercent);
+            tvTurn.setText("%" + driveSpeedSettings.turnPercent);
+
+            SeekBar seekForward = speedDialogView.findViewById(R.id.seekForwardSpeed);
+            SeekBar seekReverse = speedDialogView.findViewById(R.id.seekReverseSpeed);
+            SeekBar seekTurn = speedDialogView.findViewById(R.id.seekTurnSpeed);
+
+            int fProg = DriveSpeedSettings.percentToProgress(driveSpeedSettings.forwardPercent);
+            int rProg = DriveSpeedSettings.percentToProgress(driveSpeedSettings.reversePercent);
+            int tProg = DriveSpeedSettings.percentToProgress(driveSpeedSettings.turnPercent);
+
+            if (seekForward.getProgress() != fProg) {
+                seekForward.setProgress(fProg);
+            }
+            if (seekReverse.getProgress() != rProg) {
+                seekReverse.setProgress(rProg);
+            }
+            if (seekTurn.getProgress() != tProg) {
+                seekTurn.setProgress(tProg);
+            }
+        } finally {
+            updatingSpeedDialog = false;
+        }
+    }
+
+    private void dismissSpeedSettingsDialog() {
+        if (speedSettingsDialog != null && speedSettingsDialog.isShowing()) {
+            speedSettingsDialog.dismiss();
+        }
+        speedSettingsDialog = null;
+        speedDialogView = null;
+    }
+
     private void updateActiveActionBadge(String text, boolean active) {
         tvActiveAction.setText(text);
         int actionColor = ContextCompat.getColor(
@@ -512,12 +747,114 @@ public class MainActivity extends AppCompatActivity {
         controller.hide(WindowInsetsCompat.Type.systemBars());
     }
 
-    private void applyCutoutSafeInsets(View root) {
+    private void applyCutoutSafeInsets() {
+        View root = findViewById(R.id.rootContainer);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
-            v.setPadding(cutout.left, cutout.top, cutout.right, cutout.bottom);
+            cutoutLeft = cutout.left;
+            cutoutTop = cutout.top;
+            cutoutRight = cutout.right;
+            cutoutBottom = cutout.bottom;
+            applySafePaddingAndHeader();
             return insets;
         });
+    }
+
+    private void applySafePaddingAndHeader() {
+        if (controlStage != null) {
+            if (controlStage.getPaddingLeft() != cutoutLeft
+                    || controlStage.getPaddingRight() != cutoutRight
+                    || controlStage.getPaddingBottom() != cutoutBottom) {
+                controlStage.setPadding(cutoutLeft, 0, cutoutRight, cutoutBottom);
+            }
+        }
+        applyResponsiveHeader();
+    }
+
+    private void applyResponsiveHeader() {
+        if (topHeader == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        if (density <= 0f) {
+            density = 1f;
+        }
+        int totalWidthPx = topHeader.getWidth();
+        if (totalWidthPx <= 0) {
+            totalWidthPx = getResources().getDisplayMetrics().widthPixels;
+        }
+        int usablePx = Math.max(0, totalWidthPx - cutoutLeft - cutoutRight);
+        float usableWidthDp = usablePx / density;
+        float fontScale = getResources().getConfiguration().fontScale;
+        boolean gamepadConnected = gamepadController != null && gamepadController.isConnected();
+
+        ResponsiveHeaderLayout.Spec spec = ResponsiveHeaderLayout.resolve(
+                usableWidthDp,
+                fontScale,
+                gamepadConnected
+        );
+
+        int padH = dpToPx(spec.horizontalPaddingDp);
+        int padL = cutoutLeft + padH;
+        int padT = cutoutTop + dpToPx(6);
+        int padR = cutoutRight + padH;
+        int padB = dpToPx(6);
+        if (topHeader.getPaddingLeft() != padL
+                || topHeader.getPaddingTop() != padT
+                || topHeader.getPaddingRight() != padR
+                || topHeader.getPaddingBottom() != padB) {
+            topHeader.setPadding(padL, padT, padR, padB);
+        }
+
+        boolean tierChanged = currentHeaderSpec == null || currentHeaderSpec.tier != spec.tier
+                || currentHeaderSpec.showActionBadge != spec.showActionBadge
+                || currentHeaderSpec.showGamepadLabel != spec.showGamepadLabel
+                || currentHeaderSpec.showRenameLabel != spec.showRenameLabel
+                || currentHeaderSpec.useShortBluetoothLabel != spec.useShortBluetoothLabel
+                || currentHeaderSpec.useShortStatusLabel != spec.useShortStatusLabel;
+        currentHeaderSpec = spec;
+
+        if (tvRenameLabel != null) {
+            tvRenameLabel.setVisibility(spec.showRenameLabel ? View.VISIBLE : View.GONE);
+            if (spec.showRenameLabel) {
+                tvRenameLabel.setText(spec.useShortRenameLabel
+                        ? R.string.rename_button_short
+                        : R.string.rename_button_label);
+            }
+        }
+        if (tvGamepadStatus != null) {
+            tvGamepadStatus.setVisibility(spec.showGamepadLabel ? View.VISIBLE : View.GONE);
+        }
+        if (tvActiveAction != null) {
+            tvActiveAction.setVisibility(spec.showActionBadge ? View.VISIBLE : View.GONE);
+        }
+
+        int gapPx = dpToPx(spec.itemGapDp);
+        View[] spacedViews = new View[] {
+                btnRenameModule,
+                btnGamepad,
+                btnSpeedSettings,
+                modeToggleContainer,
+                tvActiveAction,
+                btnBluetooth
+        };
+        for (View child : spacedViews) {
+            if (child != null && child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
+                if (lp.getMarginStart() != gapPx) {
+                    lp.setMarginStart(gapPx);
+                    child.setLayoutParams(lp);
+                }
+            }
+        }
+
+        if (tierChanged) {
+            renderConnectionTexts();
+        }
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 
     private void onBluetoothButtonClicked() {
@@ -779,34 +1116,61 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateConnectionUi(RobotConnectionClient.ConnectionState state, String deviceName) {
+        lastConnectionState = state != null ? state : RobotConnectionClient.ConnectionState.DISCONNECTED;
+        lastDeviceName = deviceName != null ? deviceName : "";
+
         int dotColor;
-        switch (state) {
+        switch (lastConnectionState) {
             case CONNECTED:
                 dotColor = ContextCompat.getColor(this, R.color.status_connected);
-                tvConnectionStatus.setText(getString(R.string.status_connected, deviceName));
                 btnRenameModule.setAlpha(1.0f);
-                btnBluetooth.setText(R.string.btn_disconnect);
                 setButtonBackgroundColor(btnBluetooth, ContextCompat.getColor(this, R.color.danger_button));
                 break;
             case CONNECTING:
                 dotColor = ContextCompat.getColor(this, R.color.status_connecting);
-                tvConnectionStatus.setText(getString(R.string.status_connecting, deviceName));
                 btnRenameModule.setAlpha(0.6f);
-                btnBluetooth.setText(R.string.btn_disconnect);
                 setButtonBackgroundColor(btnBluetooth, ContextCompat.getColor(this, R.color.status_connecting));
                 break;
             case DISCONNECTED:
             default:
                 dotColor = ContextCompat.getColor(this, R.color.status_disconnected);
-                tvConnectionStatus.setText(R.string.status_disconnected);
                 btnRenameModule.setAlpha(0.6f);
-                btnBluetooth.setText(R.string.btn_connect);
                 setButtonBackgroundColor(btnBluetooth, ContextCompat.getColor(this, R.color.accent_blue));
                 break;
         }
 
+        renderConnectionTexts();
+
         if (statusDot.getBackground() instanceof GradientDrawable) {
             ((GradientDrawable) statusDot.getBackground().mutate()).setColor(dotColor);
+        }
+    }
+
+    private void renderConnectionTexts() {
+        if (tvConnectionStatus == null || btnBluetooth == null) {
+            return;
+        }
+        boolean shortStatus = currentHeaderSpec != null && currentHeaderSpec.useShortStatusLabel;
+        boolean shortBt = currentHeaderSpec != null && currentHeaderSpec.useShortBluetoothLabel;
+
+        switch (lastConnectionState) {
+            case CONNECTED:
+                tvConnectionStatus.setText(shortStatus
+                        ? lastDeviceName
+                        : getString(R.string.status_connected, lastDeviceName));
+                btnBluetooth.setText(shortBt ? R.string.btn_disconnect_short : R.string.btn_disconnect);
+                break;
+            case CONNECTING:
+                tvConnectionStatus.setText(getString(R.string.status_connecting, lastDeviceName));
+                btnBluetooth.setText(shortBt ? R.string.btn_disconnect_short : R.string.btn_disconnect);
+                break;
+            case DISCONNECTED:
+            default:
+                tvConnectionStatus.setText(shortStatus
+                        ? R.string.status_disconnected_short
+                        : R.string.status_disconnected);
+                btnBluetooth.setText(shortBt ? R.string.btn_connect_short : R.string.btn_connect);
+                break;
         }
     }
 

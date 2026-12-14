@@ -1,4 +1,4 @@
-import { ConnectionState, WebBleRobotClient } from './ble-client.js?v=5';
+import { ConnectionState, WebBleRobotClient } from './ble-client.js?v=7';
 import {
     GamepadProfile,
     PROFILE_LABELS,
@@ -6,18 +6,32 @@ import {
     SPEED_LABELS,
     SPEED_PRESETS,
     clampSpeedIndex
-} from './gamepad-controller.js?v=5';
-import { createDualJoystickController } from './joystick-canvas.js?v=5';
-import { createRobotPadController } from './pad-canvas.js?v=5';
+} from './gamepad-controller.js?v=7';
+import { createDualJoystickController } from './joystick-canvas.js?v=7';
+import { createRobotPadController } from './pad-canvas.js?v=7';
 import {
     describeActionTurkish,
     describeAnalogTurkish,
     sanitizeBluetoothName
-} from './protocol.js';
+} from './protocol.js?v=7';
+import {
+    DEFAULT_SPEED_SETTINGS,
+    MAX_SPEED_PERCENT,
+    MIN_SPEED_PERCENT,
+    SPEED_STEP,
+    SPEED_TUNING_PRESETS,
+    applySpeedToAnalog,
+    applySpeedToMask,
+    formatSpeedPillLabel,
+    isFullPowerSettings,
+    matchingSpeedPreset,
+    normalizeSpeedSettings
+} from './speed-settings.js?v=7';
 
 const STORAGE_MODE_KEY = 'robot_konsol_joystick_mode';
 const STORAGE_GP_PROFILE_KEY = 'robot_konsol_gamepad_profile';
 const STORAGE_GP_SPEED_KEY = 'robot_konsol_gamepad_speed';
+const STORAGE_SPEED_SETTINGS_KEY = 'robot_konsol_speed_settings';
 
 const unsupportedBanner = document.getElementById('unsupportedBanner');
 const btnCopyUrl = document.getElementById('btnCopyUrl');
@@ -27,6 +41,8 @@ const btnRenameModule = document.getElementById('btnRenameModule');
 const btnGamepad = document.getElementById('btnGamepad');
 const gamepadDot = document.getElementById('gamepadDot');
 const tvGamepadStatus = document.getElementById('tvGamepadStatus');
+const btnSpeedSettings = document.getElementById('btnSpeedSettings');
+const tvSpeedStatus = document.getElementById('tvSpeedStatus');
 const btnModePad = document.getElementById('btnModePad');
 const btnModeJoystick = document.getElementById('btnModeJoystick');
 const tvActiveAction = document.getElementById('tvActiveAction');
@@ -53,6 +69,21 @@ let toastTimer = null;
 let renameTimer = null;
 let isGamepadModalOpen = false;
 let lastMappedGamepad = null;
+let lastConnState = ConnectionState.DISCONNECTED;
+let lastConnDeviceName = '';
+
+function loadDriveSpeedSettings() {
+    try {
+        const raw = localStorage.getItem(STORAGE_SPEED_SETTINGS_KEY);
+        if (raw) {
+            return normalizeSpeedSettings(JSON.parse(raw));
+        }
+    } catch {
+    }
+    return { ...DEFAULT_SPEED_SETTINGS };
+}
+
+let driveSpeedSettings = loadDriveSpeedSettings();
 
 const client = new WebBleRobotClient((state, deviceName, errorMessage) => {
     updateConnectionUi(state, deviceName);
@@ -63,16 +94,26 @@ const client = new WebBleRobotClient((state, deviceName, errorMessage) => {
 
 const padController = createRobotPadController(padCanvas, (mask) => {
     if (isJoystickMode) return;
-    client.setCommandMask(mask);
-    updateActionBadge(describeActionTurkish(mask), mask !== 0);
+    if (isFullPowerSettings(driveSpeedSettings)) {
+        client.setCommandMask(mask);
+        updateActionBadge(describeActionTurkish(mask), mask !== 0);
+    } else if (mask === 0) {
+        client.setAnalogCommand(0, 0);
+        updateActionBadge('DUR', false);
+    } else {
+        const scaled = applySpeedToMask(mask, driveSpeedSettings);
+        client.setAnalogCommand(scaled.throttle, scaled.steering);
+        updateActionBadge(describeAnalogTurkish(scaled.throttle, scaled.steering), true);
+    }
 });
 
 const joystickController = createDualJoystickController(joystickCanvas, (throttle, steering) => {
     if (!isJoystickMode) return;
-    client.setAnalogCommand(throttle, steering);
+    const scaled = applySpeedToAnalog(throttle, steering, driveSpeedSettings);
+    client.setAnalogCommand(scaled.throttle, scaled.steering);
     updateActionBadge(
-        describeAnalogTurkish(throttle, steering),
-        throttle !== 0 || steering !== 0
+        describeAnalogTurkish(scaled.throttle, scaled.steering),
+        scaled.throttle !== 0 || scaled.steering !== 0
     );
 });
 
@@ -116,11 +157,18 @@ const gamepadManager = new PhysicalGamepadManager({
             if (!isJoystickMode) {
                 applyControlMode(true, false, { preserveGamepad: true });
             }
-            client.setAnalogCommand(mapped.throttle, mapped.steering);
+            let outThrottle = mapped.throttle;
+            let outSteering = mapped.steering;
+            if (!mapped.braking && !mapped.turboActive) {
+                const scaled = applySpeedToAnalog(outThrottle, outSteering, driveSpeedSettings);
+                outThrottle = scaled.throttle;
+                outSteering = scaled.steering;
+            }
+            client.setAnalogCommand(outThrottle, outSteering);
             const label = mapped.braking
                 ? 'FREN'
-                : describeAnalogTurkish(mapped.throttle, mapped.steering);
-            updateActionBadge(label, mapped.braking || mapped.throttle !== 0 || mapped.steering !== 0);
+                : describeAnalogTurkish(outThrottle, outSteering);
+            updateActionBadge(label, mapped.braking || outThrottle !== 0 || outSteering !== 0);
             syncGamepadHud(mapped);
         } else if (wasDriving) {
             lastMappedGamepad = null;
@@ -247,27 +295,43 @@ function applyControlMode(joystickMode, persist, options = {}) {
     }
 }
 
+function renderConnectionTexts() {
+    const compact = window.innerWidth < 860;
+    if (lastConnState === ConnectionState.CONNECTED) {
+        tvConnectionStatus.textContent = compact
+            ? (lastConnDeviceName || 'Robot')
+            : `Bağlı: ${lastConnDeviceName}`;
+        btnBluetoothText.textContent = compact ? 'Kes' : 'Bağlantıyı Kes';
+    } else if (lastConnState === ConnectionState.CONNECTING) {
+        tvConnectionStatus.textContent = compact
+            ? (lastConnDeviceName || 'Bağlanıyor')
+            : `Bağlanıyor: ${lastConnDeviceName}`;
+        btnBluetoothText.textContent = compact ? 'Kes' : 'Bağlantıyı Kes';
+    } else {
+        tvConnectionStatus.textContent = compact ? 'Bağlı Değil' : 'Robot Bağlı Değil';
+        btnBluetoothText.textContent = compact ? 'Bağlan' : 'Bluetooth Bağlan';
+    }
+}
+
 function updateConnectionUi(state, deviceName) {
+    lastConnState = state;
+    lastConnDeviceName = deviceName || '';
     btnBluetooth.classList.remove('connecting', 'connected');
 
     if (state === ConnectionState.CONNECTED) {
         statusDot.style.background = 'var(--status-connected)';
-        tvConnectionStatus.textContent = `Bağlı: ${deviceName}`;
         btnRenameModule.classList.remove('dimmed');
         btnBluetooth.classList.add('connected');
-        btnBluetoothText.textContent = 'Bağlantıyı Kes';
     } else if (state === ConnectionState.CONNECTING) {
         statusDot.style.background = 'var(--status-connecting)';
-        tvConnectionStatus.textContent = `Bağlanıyor: ${deviceName}`;
         btnRenameModule.classList.add('dimmed');
         btnBluetooth.classList.add('connecting');
-        btnBluetoothText.textContent = 'Bağlantıyı Kes';
     } else {
         statusDot.style.background = 'var(--status-disconnected)';
-        tvConnectionStatus.textContent = 'Robot Bağlı Değil';
         btnRenameModule.classList.add('dimmed');
-        btnBluetoothText.textContent = 'Bluetooth Bağlan';
     }
+
+    renderConnectionTexts();
 }
 
 function closeModal() {
@@ -420,6 +484,132 @@ function openGamepadModal() {
         actions: [{ label: 'Tamam', primary: true, onClick: closeModal }]
     });
     isGamepadModalOpen = true;
+}
+
+function updateSpeedPill() {
+    const tuned = !isFullPowerSettings(driveSpeedSettings);
+    tvSpeedStatus.textContent = formatSpeedPillLabel(driveSpeedSettings);
+    btnSpeedSettings.classList.toggle('tuned', tuned);
+}
+
+function setDriveSpeedSettings(next, { reRenderModal = false } = {}) {
+    driveSpeedSettings = normalizeSpeedSettings(next);
+    try {
+        localStorage.setItem(STORAGE_SPEED_SETTINGS_KEY, JSON.stringify(driveSpeedSettings));
+    } catch {
+    }
+    updateSpeedPill();
+    if (reRenderModal) {
+        renderSpeedModalBody();
+    }
+}
+
+function renderSpeedModalBody() {
+    modalCustomBody.innerHTML = '';
+    modalCustomBody.classList.remove('hidden');
+
+    const presetSection = document.createElement('div');
+    presetSection.className = 'gamepad-modal-section';
+    const presetLabel = document.createElement('div');
+    presetLabel.className = 'gamepad-section-label';
+    presetLabel.textContent = 'Hazır Profiller';
+    const presetRow = document.createElement('div');
+    presetRow.className = 'segment-row';
+
+    const activePreset = matchingSpeedPreset(driveSpeedSettings);
+    for (const preset of SPEED_TUNING_PRESETS) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `segment-chip${activePreset && activePreset.id === preset.id ? ' active' : ''}`;
+        chip.textContent = preset.label;
+        chip.addEventListener('click', () => {
+            setDriveSpeedSettings(
+                { forward: preset.forward, reverse: preset.reverse, turn: preset.turn },
+                { reRenderModal: true }
+            );
+        });
+        presetRow.appendChild(chip);
+    }
+
+    presetSection.appendChild(presetLabel);
+    presetSection.appendChild(presetRow);
+    modalCustomBody.appendChild(presetSection);
+
+    const axes = [
+        { key: 'forward', label: 'İleri Hızı', helper: '' },
+        { key: 'reverse', label: 'Geri Hızı', helper: '' },
+        {
+            key: 'turn',
+            label: 'Sağ / Sol Dönüş (Manevra)',
+            helper: 'Hem nokta dönüşlerini hem kavisli manevra sertliğini yumuşatır.'
+        }
+    ];
+
+    for (const axis of axes) {
+        const card = document.createElement('div');
+        card.className = 'speed-slider-card';
+
+        const header = document.createElement('div');
+        header.className = 'speed-slider-header';
+        const titleEl = document.createElement('span');
+        titleEl.textContent = axis.label;
+        const valueEl = document.createElement('span');
+        valueEl.className = 'speed-value-badge';
+        valueEl.textContent = `%${driveSpeedSettings[axis.key]}`;
+        header.appendChild(titleEl);
+        header.appendChild(valueEl);
+
+        const range = document.createElement('input');
+        range.type = 'range';
+        range.className = 'speed-range';
+        range.min = String(MIN_SPEED_PERCENT);
+        range.max = String(MAX_SPEED_PERCENT);
+        range.step = String(SPEED_STEP);
+        range.value = String(driveSpeedSettings[axis.key]);
+
+        range.addEventListener('input', () => {
+            const val = Number(range.value);
+            valueEl.textContent = `%${val}`;
+            setDriveSpeedSettings({ ...driveSpeedSettings, [axis.key]: val });
+            const matched = matchingSpeedPreset(driveSpeedSettings);
+            Array.from(presetRow.children).forEach((chip, idx) => {
+                const preset = SPEED_TUNING_PRESETS[idx];
+                chip.classList.toggle('active', Boolean(matched && matched.id === preset.id));
+            });
+        });
+
+        card.appendChild(header);
+        card.appendChild(range);
+
+        if (axis.helper) {
+            const helperEl = document.createElement('p');
+            helperEl.className = 'speed-helper';
+            helperEl.textContent = axis.helper;
+            card.appendChild(helperEl);
+        }
+
+        modalCustomBody.appendChild(card);
+    }
+
+    const noteEl = document.createElement('p');
+    noteEl.className = 'speed-note';
+    noteEl.textContent = 'Ayarlar Tuşlar, Joystick ve PS Kolu modlarında anında geçerlidir; Arduino kodunu yeniden yüklemeniz gerekmez.';
+    modalCustomBody.appendChild(noteEl);
+}
+
+function openSpeedModal() {
+    openModal({
+        title: 'Hız & Manevra Ayarları',
+        desc: 'Maç öncesinde rakip robota veya sahaya göre ileri, geri ve sağ/sol dönüş (manevra) hızlarını ayrı ayrı ayarlayın.',
+        renderCustom: () => renderSpeedModalBody(),
+        actions: [
+            {
+                label: 'Tam Güç',
+                onClick: () => setDriveSpeedSettings(DEFAULT_SPEED_SETTINGS, { reRenderModal: true })
+            },
+            { label: 'Tamam', primary: true, onClick: closeModal }
+        ]
+    });
 }
 
 function updatePreview(raw) {
@@ -584,6 +774,10 @@ btnModeJoystick.addEventListener('click', () => applyControlMode(true, true));
 btnBluetooth.addEventListener('click', onBluetoothClicked);
 btnRenameModule.addEventListener('click', onRenameClicked);
 btnGamepad.addEventListener('click', openGamepadModal);
+btnSpeedSettings.addEventListener('click', () => {
+    resetAllControlInputs();
+    openSpeedModal();
+});
 modalBackdrop.addEventListener('click', (e) => {
     if (e.target === modalBackdrop) {
         closeModal();
@@ -595,10 +789,14 @@ btnDismissPortrait.addEventListener('click', () => {
     portraitTip.classList.add('hidden');
 });
 
-window.addEventListener('resize', updateOrientationTip);
+window.addEventListener('resize', () => {
+    updateOrientationTip();
+    renderConnectionTexts();
+});
 window.addEventListener('orientationchange', () => {
     setTimeout(() => {
         updateOrientationTip();
+        renderConnectionTexts();
         if (isJoystickMode) joystickController.resize();
         else padController.resize();
     }, 150);
@@ -624,5 +822,6 @@ try {
 applyControlMode(savedJoystick, false);
 updateConnectionUi(ConnectionState.DISCONNECTED, '');
 updateGamepadPill();
+updateSpeedPill();
 updateOrientationTip();
 gamepadManager.start();

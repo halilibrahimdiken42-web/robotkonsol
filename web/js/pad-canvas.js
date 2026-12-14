@@ -142,7 +142,7 @@ export function createRobotPadController(canvas, onCommandChange) {
         ctx.clearRect(0, 0, w, h);
         const lipDepth = 8;
         const pressOffset = 5;
-        const cornerRadius = 24;
+        const cornerRadius = Math.min(24, Math.min(w, h) * 0.08);
 
         for (const spec of BUTTON_SPECS) {
             const base = rects.get(spec.button);
@@ -169,8 +169,8 @@ export function createRobotPadController(canvas, onCommandChange) {
             }
 
             const minSide = Math.min(base.w, faceH);
-            const arrowSize = Math.max(30, minSide * 0.34);
-            const labelSize = Math.max(16, Math.min(28, minSide * 0.16));
+            const arrowSize = Math.max(22, Math.min(54, minSide * 0.32));
+            const labelSize = Math.max(13, Math.min(26, minSide * 0.16));
 
             const cx = base.x + base.w / 2;
             const cy = faceY + faceH / 2;
