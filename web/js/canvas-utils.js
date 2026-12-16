@@ -31,17 +31,22 @@ export function attachTouchCanvas(canvas, handlers) {
     let height = 0;
 
     function resize() {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
+        const host = canvas.parentElement || canvas;
+        const rect = host.getBoundingClientRect();
+        const maxW = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : rect.width;
+        const maxH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : rect.height;
+        const cssW = Math.min(rect.width, maxW);
+        const cssH = Math.min(rect.height, maxH);
+        if (cssW <= 0 || cssH <= 0) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 3);
-        const targetW = Math.round(rect.width * dpr);
-        const targetH = Math.round(rect.height * dpr);
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {
             canvas.width = targetW;
             canvas.height = targetH;
         }
-        width = rect.width;
-        height = rect.height;
+        width = cssW;
+        height = cssH;
         const ctx = canvas.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         if (handlers.onResize) {
@@ -126,7 +131,7 @@ export function attachTouchCanvas(canvas, handlers) {
 
     if (typeof ResizeObserver !== 'undefined') {
         const observer = new ResizeObserver(() => resize());
-        observer.observe(canvas);
+        observer.observe(canvas.parentElement || canvas);
     } else {
         window.addEventListener('resize', resize);
     }
