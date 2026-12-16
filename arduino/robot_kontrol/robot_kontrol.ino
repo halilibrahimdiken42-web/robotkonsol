@@ -24,6 +24,11 @@ const int minDonusPWM = 75;
 // Kavisli dönüşlerde içte kalan motorun en düşük hız oranı
 const float donusFaktoru = 0.35;
 
+// Akım darbesi koruması: ~40 ms içinde tam güce yumuşak kalkış ve yön değişiminde 35 ms mola
+const unsigned long RAMPA_ADIM_MS = 4;
+const int RAMPA_ADIM_PWM = 14;
+const unsigned long YON_DEGISIM_MOLA_MS = 35;
+
 // Motor pinleri
 const int SOL_ILERI_PIN = 5;
 const int SOL_GERI_PIN  = 6;
@@ -84,6 +89,13 @@ unsigned long sonPaketZamani = 0;
 
 int sonYazilanSolPWM = 9999;
 int sonYazilanSagPWM = 9999;
+int hedefSolPWM = 0;
+int hedefSagPWM = 0;
+int mevcutSolPWM = 0;
+int mevcutSagPWM = 0;
+unsigned long sonRampaZamani = 0;
+unsigned long solYonMolaBitis = 0;
+unsigned long sagYonMolaBitis = 0;
 
 void setup() {
   pinMode(SOL_ILERI_PIN, OUTPUT);
@@ -95,7 +107,7 @@ void setup() {
   // Bluetooth Serial hattı (Pin 0 RX / Pin 1 TX)
   Serial.begin(9600);
 
-  motorSur(0, 0);
+  motorlariAnindaDurdur();
   digitalWrite(DURUM_LED_PIN, LOW);
 }
 
@@ -251,12 +263,13 @@ void loop() {
     }
   }
 
-  // 4. Motorları aktif moda göre sür
+  // 4. Motor hedefini hesapla ve akım korumalı yumuşak rampayla uygula
   if (analogMod) {
     analogSur(aktifGaz, aktifYon);
   } else {
     komutuUygula(aktifKomut);
   }
+  motorGuncelle(simdi);
 }
 
 bool atYanitBekle(char *tampon, int boyut, unsigned long bekleMs) {
@@ -283,7 +296,7 @@ void serialTamponuTemizle() {
 
 void bluetoothModuluAdiniDegistir(const char *yeniAd) {
   // Önce motorları durdur ve bağlantı durumunu sıfırla
-  motorSur(0, 0);
+  motorlariAnindaDurdur();
   bagli = false;
   analogMod = false;
   aktifKomut = 0;
@@ -460,9 +473,72 @@ void komutuUygula(byte komut) {
 }
 
 // -------------------------------------------------------------
-// TEK MERKEZLİ MOTOR SÜRÜCÜ FONKSİYONU (Değişiklik Tabanlı, Sıfır Titreşim)
+// AKIM DARBESİ KORUMALI VE DEĞİŞİKLİK TABANLI MOTOR SÜRÜCÜ
 // -------------------------------------------------------------
 void motorSur(int solPWM, int sagPWM) {
+  hedefSolPWM = constrain(solPWM, -255, 255);
+  hedefSagPWM = constrain(sagPWM, -255, 255);
+}
+
+int rampaHesapla(
+  int mevcut,
+  int hedef,
+  unsigned long simdi,
+  unsigned long &molaBitis,
+  bool adimZamani
+) {
+  if (hedef == 0) {
+    return 0;
+  }
+
+  // Ani ileri <-> geri dönüşünde 35 ms serbest bırakma (ters-EMF akım darbesini keser)
+  if ((mevcut > 0 && hedef < 0) || (mevcut < 0 && hedef > 0)) {
+    molaBitis = simdi + YON_DEGISIM_MOLA_MS;
+    return 0;
+  }
+
+  if (mevcut == 0) {
+    if ((long)(simdi - molaBitis) < 0) {
+      return 0;
+    }
+    int baslangic = min(abs(hedef), minSurusPWM);
+    return (hedef > 0) ? baslangic : -baslangic;
+  }
+
+  int hedefAbs = abs(hedef);
+  int mevcutAbs = abs(mevcut);
+  if (hedefAbs <= mevcutAbs) {
+    return hedef;
+  }
+  if (!adimZamani) {
+    return mevcut;
+  }
+
+  int yeniAbs = min(hedefAbs, mevcutAbs + RAMPA_ADIM_PWM);
+  return (hedef > 0) ? yeniAbs : -yeniAbs;
+}
+
+void motorGuncelle(unsigned long simdi) {
+  bool adimZamani = (simdi - sonRampaZamani >= RAMPA_ADIM_MS);
+  if (adimZamani) {
+    sonRampaZamani = simdi;
+  }
+  mevcutSolPWM = rampaHesapla(mevcutSolPWM, hedefSolPWM, simdi, solYonMolaBitis, adimZamani);
+  mevcutSagPWM = rampaHesapla(mevcutSagPWM, hedefSagPWM, simdi, sagYonMolaBitis, adimZamani);
+  motorDonanimiYaz(mevcutSolPWM, mevcutSagPWM);
+}
+
+void motorlariAnindaDurdur() {
+  hedefSolPWM = 0;
+  hedefSagPWM = 0;
+  mevcutSolPWM = 0;
+  mevcutSagPWM = 0;
+  solYonMolaBitis = 0;
+  sagYonMolaBitis = 0;
+  motorDonanimiYaz(0, 0);
+}
+
+void motorDonanimiYaz(int solPWM, int sagPWM) {
   solPWM = constrain(solPWM, -255, 255);
   sagPWM = constrain(sagPWM, -255, 255);
 

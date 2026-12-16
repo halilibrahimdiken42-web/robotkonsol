@@ -1,4 +1,4 @@
-import { ConnectionState, WebBleRobotClient } from './ble-client.js?v=9';
+import { ConnectionState, WebBleRobotClient } from './ble-client.js?v=10';
 import {
     GamepadProfile,
     PROFILE_LABELS,
@@ -6,14 +6,14 @@ import {
     SPEED_LABELS,
     SPEED_PRESETS,
     clampSpeedIndex
-} from './gamepad-controller.js?v=9';
-import { createDualJoystickController } from './joystick-canvas.js?v=9';
-import { createRobotPadController } from './pad-canvas.js?v=9';
+} from './gamepad-controller.js?v=10';
+import { createDualJoystickController } from './joystick-canvas.js?v=10';
+import { createRobotPadController } from './pad-canvas.js?v=10';
 import {
     describeActionTurkish,
     describeAnalogTurkish,
     sanitizeBluetoothName
-} from './protocol.js?v=9';
+} from './protocol.js?v=10';
 import {
     DEFAULT_SPEED_SETTINGS,
     MAX_SPEED_PERCENT,
@@ -26,7 +26,7 @@ import {
     isFullPowerSettings,
     matchingSpeedPreset,
     normalizeSpeedSettings
-} from './speed-settings.js?v=9';
+} from './speed-settings.js?v=10';
 
 const STORAGE_MODE_KEY = 'robot_konsol_joystick_mode';
 const STORAGE_GP_PROFILE_KEY = 'robot_konsol_gamepad_profile';

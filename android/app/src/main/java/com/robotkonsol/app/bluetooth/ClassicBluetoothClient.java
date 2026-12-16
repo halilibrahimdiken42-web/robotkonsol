@@ -22,6 +22,7 @@ public class ClassicBluetoothClient implements RobotConnectionClient {
 
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private static final long HEARTBEAT_INTERVAL_MS = 100L;
+    private static final long[] AUTO_RECONNECT_DELAYS_MS = { 300L, 600L, 900L, 1200L, 1600L, 2000L };
 
     private final BluetoothAdapter adapter;
     private final Listener listener;
@@ -31,11 +32,17 @@ public class ClassicBluetoothClient implements RobotConnectionClient {
 
     private volatile ConnectionState currentState = ConnectionState.DISCONNECTED;
     private volatile String currentDeviceName = "";
+    private volatile BluetoothDevice lastDevice;
+    private volatile String lastDeviceName = "";
+    private volatile boolean reachedConnected = false;
+    private volatile boolean userDisconnected = false;
+    private volatile int reconnectAttempt = 0;
     private volatile BluetoothSocket activeSocket;
     private volatile boolean writerRunning = false;
     private volatile Thread pendingCloseThread;
     private Thread writerThread;
     private Thread readerThread;
+    private Runnable reconnectTask;
 
     public ClassicBluetoothClient(BluetoothAdapter adapter, Listener listener) {
         this.adapter = adapter;
@@ -61,6 +68,7 @@ public class ClassicBluetoothClient implements RobotConnectionClient {
         }
 
         final int connGen = generation.incrementAndGet();
+        cancelReconnectTask();
         stopCurrentSessionInternal(false);
 
         String resolvedName;
@@ -72,7 +80,19 @@ public class ClassicBluetoothClient implements RobotConnectionClient {
             return;
         }
 
+        lastDevice = device;
+        lastDeviceName = resolvedName;
+        reachedConnected = false;
+        userDisconnected = false;
+        reconnectAttempt = 0;
+
+        startConnectAttempt(connGen, device, resolvedName);
+    }
+
+    @SuppressLint("MissingPermission")
+    private void startConnectAttempt(int connGen, BluetoothDevice device, String resolvedName) {
         currentDeviceName = resolvedName;
+        currentState = ConnectionState.CONNECTING;
         commandState.prepareForConnect();
         notifyState(connGen, ConnectionState.CONNECTING, resolvedName, null);
 
@@ -110,19 +130,16 @@ public class ClassicBluetoothClient implements RobotConnectionClient {
                 out.write(RobotCommand.encodeDualPacket(0));
                 out.flush();
 
+                reachedConnected = true;
+                reconnectAttempt = 0;
                 startIoThreads(connGen, out, in);
                 notifyState(connGen, ConnectionState.CONNECTED, resolvedName, null);
             } catch (IOException | SecurityException e) {
                 closeQuietly(socket);
-                if (generation.compareAndSet(connGen, connGen + 1)) {
-                    activeSocket = null;
-                    notifyState(
-                        generation.get(),
-                        ConnectionState.DISCONNECTED,
-                        "",
-                        "Robota bağlanılamadı. Modülün açık ve menzilde olduğundan emin olun."
-                    );
-                }
+                handleConnectionFailure(
+                    connGen,
+                    "Robota bağlanılamadı. Modülün açık ve menzilde olduğundan emin olun."
+                );
             }
         }, "RobotClassicConnect-" + connGen);
         connectThread.start();
@@ -157,6 +174,11 @@ public class ClassicBluetoothClient implements RobotConnectionClient {
         }
 
         final int newGen = generation.incrementAndGet();
+        userDisconnected = true;
+        reachedConnected = false;
+        lastDevice = null;
+        lastDeviceName = "";
+        cancelReconnectTask();
         writerRunning = false;
         commandState.reset();
         if (writerThread != null) {
@@ -203,6 +225,11 @@ public class ClassicBluetoothClient implements RobotConnectionClient {
     @Override
     public void disconnect() {
         int newGen = generation.incrementAndGet();
+        userDisconnected = true;
+        reachedConnected = false;
+        lastDevice = null;
+        lastDeviceName = "";
+        cancelReconnectTask();
         stopCurrentSessionInternal(true);
         currentDeviceName = "";
         notifyState(newGen, ConnectionState.DISCONNECTED, "", null);
@@ -274,10 +301,52 @@ public class ClassicBluetoothClient implements RobotConnectionClient {
     }
 
     private void handleUnexpectedDisconnect(int connGen) {
+        handleConnectionFailure(connGen, "Robot ile Bluetooth bağlantısı koptu.");
+    }
+
+    private void handleConnectionFailure(int connGen, String message) {
+        BluetoothDevice retryDevice = lastDevice;
+        if (!userDisconnected
+            && reachedConnected
+            && retryDevice != null
+            && reconnectAttempt < AUTO_RECONNECT_DELAYS_MS.length) {
+            if (generation.compareAndSet(connGen, connGen + 1)) {
+                int nextGen = generation.get();
+                stopCurrentSessionInternal(false);
+                long delayMs = AUTO_RECONNECT_DELAYS_MS[reconnectAttempt++];
+                String retryName = lastDeviceName != null ? lastDeviceName : "";
+                currentDeviceName = retryName;
+                currentState = ConnectionState.CONNECTING;
+                notifyState(nextGen, ConnectionState.CONNECTING, retryName, null);
+                cancelReconnectTask();
+                reconnectTask = () -> {
+                    if (generation.get() == nextGen && !userDisconnected && lastDevice != null) {
+                        startConnectAttempt(nextGen, retryDevice, retryName);
+                    }
+                };
+                mainHandler.postDelayed(reconnectTask, delayMs);
+            }
+            return;
+        }
+        failConnection(connGen, message);
+    }
+
+    private void failConnection(int connGen, String message) {
         if (generation.compareAndSet(connGen, connGen + 1)) {
+            cancelReconnectTask();
+            reachedConnected = false;
+            lastDevice = null;
+            lastDeviceName = "";
             stopCurrentSessionInternal(false);
             currentDeviceName = "";
-            notifyState(generation.get(), ConnectionState.DISCONNECTED, "", "Robot ile Bluetooth bağlantısı koptu.");
+            notifyState(generation.get(), ConnectionState.DISCONNECTED, "", message);
+        }
+    }
+
+    private void cancelReconnectTask() {
+        if (reconnectTask != null) {
+            mainHandler.removeCallbacks(reconnectTask);
+            reconnectTask = null;
         }
     }
 

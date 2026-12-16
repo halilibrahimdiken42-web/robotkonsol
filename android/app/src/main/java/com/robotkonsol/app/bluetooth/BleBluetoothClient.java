@@ -29,11 +29,12 @@ public class BleBluetoothClient implements RobotConnectionClient {
 
     private static final String TAG = "RobotKonsolBLE";
     private static final long CONNECT_TIMEOUT_MS = 10_000L;
+    private static final long RECONNECT_TIMEOUT_MS = 3_500L;
     private static final long HEARTBEAT_INTERVAL_MS = 100L;
     private static final long MIN_WRITE_INTERVAL_MS = 50L;
     private static final long STOP_MIN_INTERVAL_MS = 15L;
     private static final long WRITE_ACK_TIMEOUT_MS = 140L;
-    private static final long[] AUTO_RECONNECT_DELAYS_MS = { 350L, 700L, 1200L, 1800L, 2500L };
+    private static final long[] AUTO_RECONNECT_DELAYS_MS = { 250L, 450L, 650L, 850L, 1100L, 1400L, 1800L, 2200L };
 
     private final Context appContext;
     private final Listener listener;
@@ -119,7 +120,7 @@ public class BleBluetoothClient implements RobotConnectionClient {
         currentState = ConnectionState.CONNECTING;
         notifyState(connGen, ConnectionState.CONNECTING, resolvedName, null);
 
-        scheduleConnectTimeout(connGen);
+        scheduleConnectTimeout(connGen, reconnectAttempt > 0 ? RECONNECT_TIMEOUT_MS : CONNECT_TIMEOUT_MS);
 
         Thread starter = new Thread(() -> {
             Thread closing = pendingCloseThread;
@@ -320,6 +321,11 @@ public class BleBluetoothClient implements RobotConnectionClient {
                     }
                 }
 
+                try {
+                    gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
+                } catch (SecurityException ignored) {
+                }
+
                 txCharacteristic = resolvedChar;
                 txWriteType = BleUartProfile.selectWriteType(props);
                 reachedConnected = true;
@@ -515,14 +521,14 @@ public class BleBluetoothClient implements RobotConnectionClient {
         }
     }
 
-    private void scheduleConnectTimeout(int connGen) {
+    private void scheduleConnectTimeout(int connGen, long timeoutMs) {
         cancelConnectTimeout();
         connectTimeoutTask = () -> {
             if (generation.get() == connGen && currentState == ConnectionState.CONNECTING) {
                 handleConnectionFailure(connGen, "Bağlantı zaman aşımına uğradı. Robotun açık olduğundan emin olun.");
             }
         };
-        mainHandler.postDelayed(connectTimeoutTask, CONNECT_TIMEOUT_MS);
+        mainHandler.postDelayed(connectTimeoutTask, timeoutMs);
     }
 
     private void cancelConnectTimeout() {

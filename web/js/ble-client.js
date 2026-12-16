@@ -20,7 +20,8 @@ export const ConnectionState = Object.freeze({
 const HEARTBEAT_INTERVAL_MS = 100;
 const MIN_WRITE_INTERVAL_MS = 50;
 const STOP_MIN_INTERVAL_MS = 15;
-const AUTO_RECONNECT_DELAYS_MS = [350, 700, 1200, 1800, 2500];
+const RECONNECT_ATTEMPT_TIMEOUT_MS = 3500;
+const AUTO_RECONNECT_DELAYS_MS = [250, 450, 650, 850, 1100, 1400, 1800, 2200];
 
 export class WebBleRobotClient {
     constructor(onStateChange) {
@@ -418,19 +419,25 @@ export class WebBleRobotClient {
                 return;
             }
             try {
-                const server = await retryDevice.gatt.connect();
+                const server = await withTimeout(retryDevice.gatt.connect(), RECONNECT_ATTEMPT_TIMEOUT_MS);
                 if (connGen !== this.generation || this.userDisconnect) {
                     this.reconnecting = false;
                     this._disconnectDeviceQuietly(retryDevice);
                     return;
                 }
-                const txEntry = await this._discoverTxCharacteristic(server);
+                const txEntry = await withTimeout(this._discoverTxCharacteristic(server), RECONNECT_ATTEMPT_TIMEOUT_MS);
                 if (connGen !== this.generation || this.userDisconnect) {
                     this.reconnecting = false;
                     this._disconnectDeviceQuietly(retryDevice);
                     return;
                 }
                 if (!txEntry) {
+                    try {
+                        if (retryDevice.gatt && retryDevice.gatt.connected) {
+                            retryDevice.gatt.disconnect();
+                        }
+                    } catch {
+                    }
                     continue;
                 }
 
@@ -453,6 +460,12 @@ export class WebBleRobotClient {
                 this._notify(ConnectionState.CONNECTED, retryName, null);
                 return;
             } catch {
+                try {
+                    if (retryDevice.gatt && retryDevice.gatt.connected) {
+                        retryDevice.gatt.disconnect();
+                    }
+                } catch {
+                }
             }
         }
 
@@ -537,4 +550,20 @@ export class WebBleRobotClient {
 
 function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function withTimeout(promise, timeoutMs) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+        Promise.resolve(promise).then(
+            (val) => {
+                clearTimeout(timer);
+                resolve(val);
+            },
+            (err) => {
+                clearTimeout(timer);
+                reject(err);
+            }
+        );
+    });
 }
