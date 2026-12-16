@@ -39,18 +39,32 @@ public class GamepadMapperTest {
         GamepadMapper.MappedOutput rev = GamepadMapper.map(raw, GamepadMapper.Profile.RACING, 2);
         assertEquals(-RobotCommand.ANALOG_MAX_VALUE, rev.throttle);
 
-        // Sol veya sağ analog ekseninden hangisi daha büyükse o yönü sürer
+        // Yarış modunda yalnızca sol çubuk X (leftX) yön verir; leftY ve rightX karışmaz
         raw = new GamepadMapper.RawInput();
         raw.r2 = 1.0f;
         raw.leftX = -1.0f;
-        raw.rightX = 0.2f;
+        raw.leftY = 1.0f;
+        raw.rightX = 1.0f;
         GamepadMapper.MappedOutput leftSteer = GamepadMapper.map(raw, GamepadMapper.Profile.RACING, 2);
+        assertEquals(RobotCommand.ANALOG_MAX_VALUE, leftSteer.throttle);
         assertEquals(-RobotCommand.ANALOG_MAX_VALUE, leftSteer.steering);
 
-        raw.leftX = -0.25f;
+        // Sol çubuk yukarı/aşağı eğilse bile R2/L2 basılı değilken gaz üretmemeli
+        raw = new GamepadMapper.RawInput();
+        raw.leftY = -1.0f;
         raw.rightX = 1.0f;
-        GamepadMapper.MappedOutput rightSteer = GamepadMapper.map(raw, GamepadMapper.Profile.RACING, 2);
-        assertEquals(RobotCommand.ANALOG_MAX_VALUE, rightSteer.steering);
+        raw.leftX = 1.0f;
+        GamepadMapper.MappedOutput leftOnly = GamepadMapper.map(raw, GamepadMapper.Profile.RACING, 2);
+        assertEquals(0, leftOnly.throttle);
+        assertEquals(RobotCommand.ANALOG_MAX_VALUE, leftOnly.steering);
+
+        // Sadece sağ çubuk oynatıldığında yarış modunda dönüş yapmamalı
+        raw = new GamepadMapper.RawInput();
+        raw.r2 = 1.0f;
+        raw.rightX = 1.0f;
+        GamepadMapper.MappedOutput ignoredRightX = GamepadMapper.map(raw, GamepadMapper.Profile.RACING, 2);
+        assertEquals(RobotCommand.ANALOG_MAX_VALUE, ignoredRightX.throttle);
+        assertEquals(0, ignoredRightX.steering);
 
         // D-Pad analoglara ve tetiklere önceliklidir
         raw.dpadUp = true;
@@ -82,7 +96,7 @@ public class GamepadMapperTest {
     public void speedPresetsBrakeTurboAndPrecision_workAsExpected() {
         GamepadMapper.RawInput raw = new GamepadMapper.RawInput();
         raw.r2 = 1.0f;
-        raw.rightX = 1.0f;
+        raw.leftX = 1.0f;
 
         // %55 Hassas preset (index 0)
         GamepadMapper.MappedOutput slow = GamepadMapper.map(raw, GamepadMapper.Profile.RACING, 0);

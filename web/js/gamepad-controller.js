@@ -195,23 +195,16 @@ export function mapGamepadState(rawInput, config = {}) {
     );
 
     let throttleNorm = 0;
-    if (dpadT !== 0) {
-        throttleNorm = dpadT;
-    } else {
-        throttleNorm = Math.abs(triggerNet) >= Math.abs(stickThrottle)
-            ? triggerNet
-            : stickThrottle;
-    }
-
     let steeringNorm = 0;
-    if (dpadS !== 0) {
-        steeringNorm = dpadS;
-    } else if (profile === GamepadProfile.DUAL_STICK) {
-        steeringNorm = rightSteer;
+    if (profile === GamepadProfile.DUAL_STICK) {
+        throttleNorm = dpadT !== 0
+            ? dpadT
+            : (Math.abs(triggerNet) >= Math.abs(stickThrottle) ? triggerNet : stickThrottle);
+        steeringNorm = dpadS !== 0 ? dpadS : rightSteer;
     } else {
-        steeringNorm = Math.abs(rightSteer) >= Math.abs(leftSteer)
-            ? rightSteer
-            : leftSteer;
+        // Yarış modu (varsayılan): R2 ileri, L2 geri, Sol çubuk X yalnızca sağ/sol dönüş
+        throttleNorm = dpadT !== 0 ? dpadT : triggerNet;
+        steeringNorm = dpadS !== 0 ? dpadS : leftSteer;
     }
 
     if (braking) {

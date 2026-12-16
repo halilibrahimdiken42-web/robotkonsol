@@ -1,4 +1,4 @@
-import { ConnectionState, WebBleRobotClient } from './ble-client.js?v=8';
+import { ConnectionState, WebBleRobotClient } from './ble-client.js?v=9';
 import {
     GamepadProfile,
     PROFILE_LABELS,
@@ -6,14 +6,14 @@ import {
     SPEED_LABELS,
     SPEED_PRESETS,
     clampSpeedIndex
-} from './gamepad-controller.js?v=8';
-import { createDualJoystickController } from './joystick-canvas.js?v=8';
-import { createRobotPadController } from './pad-canvas.js?v=8';
+} from './gamepad-controller.js?v=9';
+import { createDualJoystickController } from './joystick-canvas.js?v=9';
+import { createRobotPadController } from './pad-canvas.js?v=9';
 import {
     describeActionTurkish,
     describeAnalogTurkish,
     sanitizeBluetoothName
-} from './protocol.js?v=8';
+} from './protocol.js?v=9';
 import {
     DEFAULT_SPEED_SETTINGS,
     MAX_SPEED_PERCENT,
@@ -26,7 +26,7 @@ import {
     isFullPowerSettings,
     matchingSpeedPreset,
     normalizeSpeedSettings
-} from './speed-settings.js?v=8';
+} from './speed-settings.js?v=9';
 
 const STORAGE_MODE_KEY = 'robot_konsol_joystick_mode';
 const STORAGE_GP_PROFILE_KEY = 'robot_konsol_gamepad_profile';
@@ -449,8 +449,8 @@ function renderGamepadModalBody() {
     mapGrid.className = 'keymap-grid';
 
     const bindings = [
-        ['R2 / L2', 'Oransal İleri / Geri gaz'],
-        ['Sağ / Sol', cfg.profile === GamepadProfile.RACING ? 'Her iki analog yön (önerilen)' : 'Sol Çubuk Gaz • Sağ Çubuk Yön'],
+        ['R2 / L2', 'İleri / Geri gaz (oransal)'],
+        ['Sol Çubuk', cfg.profile === GamepadProfile.RACING ? 'Sağa / Sola dönüş (önerilen)' : 'Sol Çubuk Gaz • Sağ Çubuk Yön'],
         ['○ Yuvarlak', 'Acil Fren (anında durdur)'],
         ['× Çarpı', 'Basılı tut: Geçici %100 Turbo'],
         ['□ Kare', 'Basılı tut: %50 Hassas manevra'],

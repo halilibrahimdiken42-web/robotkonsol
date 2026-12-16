@@ -172,23 +172,16 @@ public final class GamepadMapper {
         boolean dpadPressed = in.dpadUp || in.dpadDown || in.dpadLeft || in.dpadRight;
 
         float throttleNorm;
-        if (dpadT != 0) {
-            throttleNorm = dpadT;
-        } else {
-            throttleNorm = Math.abs(triggerNet) >= Math.abs(stickThrottle)
-                ? triggerNet
-                : stickThrottle;
-        }
-
         float steeringNorm;
-        if (dpadS != 0) {
-            steeringNorm = dpadS;
-        } else if (activeProfile == Profile.DUAL_STICK) {
-            steeringNorm = rightSteer;
+        if (activeProfile == Profile.DUAL_STICK) {
+            throttleNorm = (dpadT != 0)
+                ? dpadT
+                : (Math.abs(triggerNet) >= Math.abs(stickThrottle) ? triggerNet : stickThrottle);
+            steeringNorm = (dpadS != 0) ? dpadS : rightSteer;
         } else {
-            steeringNorm = Math.abs(rightSteer) >= Math.abs(leftSteer)
-                ? rightSteer
-                : leftSteer;
+            // Yarış modu (varsayılan): R2 ileri, L2 geri, Sol çubuk X yalnızca sağ/sol dönüş
+            throttleNorm = (dpadT != 0) ? dpadT : triggerNet;
+            steeringNorm = (dpadS != 0) ? dpadS : leftSteer;
         }
 
         if (braking) {

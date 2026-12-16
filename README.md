@@ -25,7 +25,7 @@ Bu proje, Dabble uygulamasındaki küçük ve kafa karıştırıcı tuşlar yeri
 
 Hem **Android** hem de **Web BLE** uygulaması, fiziksel PS5 DualSense / PS4 DualShock kollarını doğrudan destekler (Arduino kodunda değişiklik gerekmez):
 - **Eşleştirme:** Kolu telefon/bilgisayara Bluetooth (**PS + Paylaş / Create** tuşlarına ışık hızlı yanıp sönene kadar ~3 sn basılı tutarak) veya USB-C kablo ile bağlayın. Uygulama kolu otomatik tanır ve üstteki **PS Kol** rozetini yeşile çevirir.
-- **Yarış Modu (Varsayılan — En Rahat Kullanım):** **R2** oransal ileri gaz, **L2** oransal geri; **Sağ veya Sol Analog Çubuk** (hangisi daha baskınsa) ile kavisli yön kontrolü.
+- **Yarış Modu (Varsayılan — En Rahat Kullanım):** **R2** oransal ileri gaz, **L2** oransal geri; **Sol Analog Çubuk (Sağ/Sol)** ile kavisli yön kontrolü.
 - **Çift Çubuk (RC) Modu:** **Sol Analog (Y)** gaz, yalnızca **Sağ Analog (X)** direksiyon.
 - **Kısayol Tuşları:**
   - **`○` Yuvarlak:** Acil Fren (anında durdurur)

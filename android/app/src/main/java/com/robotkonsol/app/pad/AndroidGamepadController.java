@@ -364,8 +364,8 @@ public class AndroidGamepadController implements InputManager.InputDeviceListene
     }
 
     private void syncCombinedTriggers() {
-        raw.l2 = Math.max(analogL2, keyL2 ? 1f : 0f);
-        raw.r2 = Math.max(analogR2, keyR2 ? 1f : 0f);
+        raw.l2 = analogL2 > 0.01f ? analogL2 : (keyL2 ? 1f : 0f);
+        raw.r2 = analogR2 > 0.01f ? analogR2 : (keyR2 ? 1f : 0f);
     }
 
     private void dispatchMappedOutput() {
@@ -494,12 +494,15 @@ public class AndroidGamepadController implements InputManager.InputDeviceListene
     }
 
     private static float readTriggerAxis(MotionEvent event, InputDevice device, int primaryAxis, int fallbackAxis) {
-        float val = hasAxis(device, primaryAxis)
-            ? event.getAxisValue(primaryAxis)
-            : (hasAxis(device, fallbackAxis) ? event.getAxisValue(fallbackAxis) : 0f);
-        if (val < 0f) return 0f;
-        if (val > 1f) return 1f;
-        return val;
+        float valA = hasAxis(device, primaryAxis) ? clamp01(event.getAxisValue(primaryAxis)) : 0f;
+        float valB = hasAxis(device, fallbackAxis) ? clamp01(event.getAxisValue(fallbackAxis)) : 0f;
+        return Math.max(valA, valB);
+    }
+
+    private static float clamp01(float value) {
+        if (Float.isNaN(value) || value < 0f) return 0f;
+        if (value > 1f) return 1f;
+        return value;
     }
 
     public static String formatControllerName(InputDevice device) {

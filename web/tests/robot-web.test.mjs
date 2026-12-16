@@ -249,18 +249,27 @@ test('mapGamepadState supports RACING and DUAL_STICK profiles, triggers, and D-P
     const net = mapGamepadState({ r2: 0.8, l2: 0.8 }, { profile: GamepadProfile.RACING, speedIndex: 2 });
     assert.equal(net.throttle, 0);
 
-    // RACING: hem sağ hem sol analog yön verebilir, hangisi baskınsa o seçilir
+    // RACING: Yalnızca sol çubuk X (leftX) yön verir; leftY ve rightX karışmaz
     const leftSteerRacing = mapGamepadState(
-        { r2: 1, leftX: -1, rightX: 0.2 },
+        { r2: 1, leftX: -1, leftY: 1, rightX: 1 },
         { profile: GamepadProfile.RACING, speedIndex: 2 }
     );
+    assert.equal(leftSteerRacing.throttle, ANALOG_MAX_VALUE);
     assert.equal(leftSteerRacing.steering, -ANALOG_MAX_VALUE);
 
-    const rightSteerRacing = mapGamepadState(
-        { r2: 1, leftX: -0.3, rightX: 1 },
+    const leftOnlyRacing = mapGamepadState(
+        { leftY: -1, leftX: 1, rightX: -1 },
         { profile: GamepadProfile.RACING, speedIndex: 2 }
     );
-    assert.equal(rightSteerRacing.steering, ANALOG_MAX_VALUE);
+    assert.equal(leftOnlyRacing.throttle, 0);
+    assert.equal(leftOnlyRacing.steering, ANALOG_MAX_VALUE);
+
+    const ignoredRightX = mapGamepadState(
+        { r2: 1, rightX: 1 },
+        { profile: GamepadProfile.RACING, speedIndex: 2 }
+    );
+    assert.equal(ignoredRightX.throttle, ANALOG_MAX_VALUE);
+    assert.equal(ignoredRightX.steering, 0);
 
     // DUAL_STICK: Sol çubuk X tamamen yok sayılır, yalnızca sağ çubuk X yön verir
     const dualIgnoredLeftX = mapGamepadState(
@@ -281,14 +290,14 @@ test('mapGamepadState supports RACING and DUAL_STICK profiles, triggers, and D-P
 
 test('mapGamepadState enforces brake override, precision cap, speed presets, and turbo boost', () => {
     // Varsayılan %55 hız limiti
-    const slow = mapGamepadState({ r2: 1, rightX: 1 }, { profile: GamepadProfile.RACING, speedIndex: 0 });
+    const slow = mapGamepadState({ r2: 1, leftX: 1 }, { profile: GamepadProfile.RACING, speedIndex: 0 });
     assert.equal(slow.throttle, 33);
     assert.equal(slow.steering, 33);
     assert.equal(slow.effectiveSpeedPercent, 55);
 
     // × (Cross) ile %55 modunda bile geçici %100 turbo
     const turbo = mapGamepadState(
-        { r2: 1, rightX: -1, cross: true },
+        { r2: 1, leftX: -1, cross: true },
         { profile: GamepadProfile.RACING, speedIndex: 0 }
     );
     assert.equal(turbo.turboActive, true);
@@ -297,7 +306,7 @@ test('mapGamepadState enforces brake override, precision cap, speed presets, and
 
     // □ (Square) ile %100 modunda %50 hassas manevra
     const precision = mapGamepadState(
-        { r2: 1, rightX: 1, square: true },
+        { r2: 1, leftX: 1, square: true },
         { profile: GamepadProfile.RACING, speedIndex: 2 }
     );
     assert.equal(precision.precisionActive, true);
@@ -306,7 +315,7 @@ test('mapGamepadState enforces brake override, precision cap, speed presets, and
 
     // ○ (Circle) Acil fren tüm gaz ve dönüşleri sıfırlar
     const brake = mapGamepadState(
-        { r2: 1, rightX: 1, cross: true, circle: true },
+        { r2: 1, leftX: 1, cross: true, circle: true },
         { profile: GamepadProfile.RACING, speedIndex: 2 }
     );
     assert.equal(brake.braking, true);

@@ -59,7 +59,7 @@
     <string name="gamepad_speed_55">%55 Hassas</string>
     <string name="gamepad_speed_80">%80 Normal</string>
     <string name="gamepad_speed_100">%100 Tam Güç</string>
-    <string name="gamepad_legend_text" formatted="false">R2 / L2: Oransal İleri / Geri gaz\nSağ / Sol Çubuk: Yumuşak oransal dönüş\n○ Yuvarlak: Acil Fren (anında durdur)\n× Çarpı: Basılı tut = Geçici %100 Turbo\n□ Kare: Basılı tut = %50 Hassas manevra\nL1 / R1: Hız limitini düşür / artır\n△ Üçgen: Yarış / Çift Çubuk modu değiştir\nD-Pad: Sabit tam güç yön tuşları</string>
+    <string name="gamepad_legend_text" formatted="false">R2: İleri gaz • L2: Geri gaz (oransal)\nSol Çubuk (Sağ/Sol): Sağa / Sola dönüş\n○ Yuvarlak: Acil Fren (anında durdur)\n× Çarpı: Basılı tut = Geçici %100 Turbo\n□ Kare: Basılı tut = %50 Hassas manevra\nL1 / R1: Hız limitini düşür / artır\n△ Üçgen: Yarış / Çift Çubuk modu değiştir\nD-Pad: Sabit tam güç yön tuşları</string>
     <string name="speed_button_desc">Hız ve Manevra Ayarları</string>
     <string name="speed_button_label">Hız</string>
     <string name="speed_dialog_title">Hız &amp; Manevra Ayarları</string>
