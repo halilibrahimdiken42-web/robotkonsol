@@ -1,4 +1,4 @@
-import { ConnectionState, WebBleRobotClient } from './ble-client.js?v=10';
+import { ConnectionState, WebBleRobotClient } from './ble-client.js?v=11';
 import {
     GamepadProfile,
     PROFILE_LABELS,
@@ -6,14 +6,14 @@ import {
     SPEED_LABELS,
     SPEED_PRESETS,
     clampSpeedIndex
-} from './gamepad-controller.js?v=10';
-import { createDualJoystickController } from './joystick-canvas.js?v=10';
-import { createRobotPadController } from './pad-canvas.js?v=10';
+} from './gamepad-controller.js?v=11';
+import { createDualJoystickController } from './joystick-canvas.js?v=11';
+import { createRobotPadController } from './pad-canvas.js?v=11';
 import {
     describeActionTurkish,
     describeAnalogTurkish,
     sanitizeBluetoothName
-} from './protocol.js?v=10';
+} from './protocol.js?v=11';
 import {
     DEFAULT_SPEED_SETTINGS,
     MAX_SPEED_PERCENT,
@@ -26,7 +26,7 @@ import {
     isFullPowerSettings,
     matchingSpeedPreset,
     normalizeSpeedSettings
-} from './speed-settings.js?v=10';
+} from './speed-settings.js?v=11';
 
 const STORAGE_MODE_KEY = 'robot_konsol_joystick_mode';
 const STORAGE_GP_PROFILE_KEY = 'robot_konsol_gamepad_profile';
@@ -732,7 +732,7 @@ async function performModuleRename(cleanName) {
         renameTimer = setTimeout(() => {
             openModal({
                 title: 'Yeniden Bağlanmaya Hazır',
-                desc: `Modülünüz artık '${cleanName}' adıyla yayın yapıyor. Yeni adı görmek için yeniden bağlanın.`,
+                desc: `Modülünüz artık '${cleanName}' adıyla yayın yapıyor. Yeni adı görmek için yeniden bağlanın. Not: iPhone eski adı önbellekte tutabilir; listede hâlâ eski ad görünürse iPhone Ayarlar → Bluetooth'u kapatıp açın ve Bluefy'ı yeniden başlatın.`,
                 actions: [
                     { label: 'Kapat', onClick: closeModal },
                     {

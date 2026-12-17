@@ -62,6 +62,8 @@ import {
     normalizeSpeedSettings
 } from '../js/speed-settings.js';
 
+import { ConnectionState, WebBleRobotClient } from '../js/ble-client.js';
+
 test('toMask and sanitizeMask encode valid combinations and cancel opposites', () => {
     assert.equal(toMask(false, false, false, false), 0x00);
     assert.equal(toMask(true, false, false, false), BIT_UP);
@@ -411,4 +413,46 @@ test('speed-settings scales forward, reverse, turn, and digital pad masks accura
         applySpeedToMask(BIT_UP | BIT_DOWN, custom),
         { throttle: 0, steering: 0 }
     );
+});
+
+test('WebBleRobotClient.renameModule writes rename packet, forces disconnect even if connected=false, and transitions to DISCONNECTED', async () => {
+    const stateHistory = [];
+    const client = new WebBleRobotClient((state, deviceName, errorMessage) => {
+        stateHistory.push({ state, deviceName, errorMessage });
+    });
+
+    const writtenPackets = [];
+    let disconnectCalls = 0;
+    let removedListeners = 0;
+
+    client.state = ConnectionState.CONNECTED;
+    client.device = {
+        gatt: {
+            connected: false,
+            disconnect() {
+                disconnectCalls++;
+            }
+        },
+        removeEventListener() {
+            removedListeners++;
+        }
+    };
+    client.txChar = {
+        properties: { writeWithoutResponse: true, write: true },
+        async writeValueWithoutResponse(bytes) {
+            writtenPackets.push(Array.from(bytes));
+        }
+    };
+
+    const result = await client.renameModule('ROBO_9');
+    assert.equal(result, 'ROBO_9');
+    assert.deepEqual(writtenPackets, [Array.from(encodeRenamePacket('ROBO_9'))]);
+    assert.equal(disconnectCalls, 2);
+    assert.equal(removedListeners, 2);
+    assert.equal(client.getState(), ConnectionState.DISCONNECTED);
+    assert.deepEqual(stateHistory[stateHistory.length - 1], {
+        state: ConnectionState.DISCONNECTED,
+        deviceName: '',
+        errorMessage: null
+    });
 });

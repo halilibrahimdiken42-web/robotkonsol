@@ -235,6 +235,7 @@ export class WebBleRobotClient {
             await this.inFlightPromise;
         } catch {
         }
+        await delay(60);
 
         const packet = encodeRenamePacket(cleanName);
         let sent = false;
@@ -246,8 +247,10 @@ export class WebBleRobotClient {
         }
 
         if (sent) {
-            await delay(180);
+            await delay(220);
         }
+        this._disconnectDeviceQuietly(dev);
+        await delay(150);
         this._disconnectDeviceQuietly(dev);
         this._notify(ConnectionState.DISCONNECTED, '', null);
 
@@ -508,7 +511,7 @@ export class WebBleRobotClient {
         } catch {
         }
         try {
-            if (dev.gatt && dev.gatt.connected) {
+            if (dev.gatt && typeof dev.gatt.disconnect === 'function') {
                 dev.gatt.disconnect();
             }
         } catch {
